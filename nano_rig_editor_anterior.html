@@ -1,0 +1,2090 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Nano Rig Editor v6</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:      #080810;
+  --surface: #0e0e1a;
+  --card:    #14142a;
+  --border:  #1e1e38;
+  --border2: #2a2a50;
+  --acc:     #00ffcc;
+  --acc2:    #ff2d6b;
+  --acc3:    #7b5cff;
+  --warn:    #ffcc00;
+  --text:    #cccce8;
+  --muted:   #44445a;
+  --head:    #ff6060;
+  --torso:   #5599ff;
+  --arm_r:   #44ffaa;
+  --arm_l:   #ff55cc;
+  --leg_r:   #ffaa44;
+  --leg_l:   #aa55ff;
+  --scanline: repeating-linear-gradient(
+    0deg, transparent, transparent 2px,
+    rgba(0,255,204,.015) 2px, rgba(0,255,204,.015) 4px
+  );
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Share Tech Mono', monospace;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-image: var(--scanline);
+}
+
+/* ── TOPBAR ── */
+.topbar {
+  height: 50px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border2);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 10px;
+  flex-shrink: 0;
+  position: relative;
+}
+.topbar::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--acc), transparent);
+  opacity: .4;
+}
+.logo {
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 900;
+  font-size: .95rem;
+  letter-spacing: 3px;
+  color: var(--acc);
+  text-shadow: 0 0 20px rgba(0,255,204,.5);
+}
+.logo sup { font-size: .45rem; color: var(--muted); letter-spacing: 2px; vertical-align: super; }
+.sep { width: 1px; height: 22px; background: var(--border2); flex-shrink: 0; }
+.tab-group { display: flex; gap: 2px; }
+.tab {
+  background: transparent;
+  border: 1px solid var(--border2);
+  color: var(--muted);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .62rem;
+  letter-spacing: 1.5px;
+  padding: 5px 11px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .15s;
+  text-transform: uppercase;
+}
+.tab.active { border-color: var(--acc); color: var(--acc); background: rgba(0,255,204,.07); box-shadow: 0 0 12px rgba(0,255,204,.15); }
+.tab:hover:not(.active) { border-color: var(--border2); color: var(--text); }
+.spacer { flex: 1; }
+
+.live-badge {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  font-size: .6rem;
+  color: var(--acc2);
+  letter-spacing: 2px;
+}
+.live-badge.visible { display: flex; }
+.live-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--acc2);
+  animation: blink 1s step-end infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* topbar action buttons */
+.top-btns { display: flex; gap: 5px; align-items: center; }
+.top-btn {
+  background: var(--card);
+  border: 1px solid var(--border2);
+  color: var(--text);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .58rem;
+  letter-spacing: 1px;
+  padding: 5px 10px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .15s;
+  text-transform: uppercase;
+}
+.top-btn:hover { border-color: var(--acc3); color: var(--acc3); }
+.top-btn.danger:hover { border-color: var(--acc2); color: var(--acc2); }
+.top-btn.success { border-color: var(--acc); color: var(--acc); background: rgba(0,255,204,.07); }
+.top-btn.success:hover { background: rgba(0,255,204,.14); }
+.export-btn {
+  background: var(--acc);
+  color: #000;
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 700;
+  font-size: .58rem;
+  letter-spacing: 2px;
+  border: none;
+  padding: 7px 14px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .15s;
+  text-transform: uppercase;
+}
+.export-btn:hover { background: #33ffdd; box-shadow: 0 0 20px rgba(0,255,204,.4); }
+.export-btn:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; box-shadow: none; }
+
+/* ── LAYOUT ── */
+.main { display: flex; flex: 1; overflow: hidden; }
+
+/* ── LEFT PANEL ── */
+.parts-panel {
+  width: 210px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.panel-title {
+  font-size: .55rem;
+  letter-spacing: 3px;
+  color: var(--muted);
+  text-transform: uppercase;
+  padding: 12px 12px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.part-card {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background .1s;
+  position: relative;
+}
+.part-card:hover { background: rgba(255,255,255,.02); }
+.part-card.active { background: rgba(0,255,204,.04); }
+.part-card.active::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 2px;
+  background: var(--part-color);
+  box-shadow: 0 0 8px var(--part-color);
+}
+.pc-header { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+.pc-dot { width: 7px; height: 7px; border-radius: 1px; flex-shrink: 0; }
+.pc-name { font-size: .72rem; flex: 1; }
+.pc-status { font-size: .55rem; padding: 2px 5px; border-radius: 2px; background: var(--border); color: var(--muted); }
+.pc-status.done { background: rgba(0,255,204,.12); color: var(--acc); }
+.pc-status.half { background: rgba(255,204,0,.1); color: var(--warn); }
+.pc-load-btn {
+  width: 100%;
+  background: var(--card);
+  border: 1px dashed var(--border2);
+  color: var(--muted);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .6rem;
+  padding: 5px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .15s;
+  text-align: center;
+  display: block;
+}
+.pc-load-btn:hover { border-color: var(--part-color, var(--acc)); color: var(--text); }
+.pc-info { font-size: .57rem; color: var(--muted); margin-top: 4px; line-height: 1.7; }
+.pc-info span { color: var(--text); }
+.pc-scale-row { display: flex; align-items: center; gap: 5px; margin-top: 4px; }
+.pc-scale-row label { font-size: .55rem; color: var(--muted); width: 38px; }
+.pc-scale-row input[type=range] { flex: 1; accent-color: var(--acc); }
+.pc-scale-val { font-size: .6rem; color: var(--warn); width: 34px; text-align: right; }
+
+/* ── CANVAS CENTER ── */
+.canvas-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  position: relative;
+  overflow: hidden;
+}
+.canvas-container {
+  position: relative;
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  overflow: hidden;
+  background: #0a0a14;
+  box-shadow: 0 0 60px rgba(0,0,0,.8), 0 0 1px var(--border2) inset;
+}
+#main-canvas { display: block; cursor: crosshair; }
+#anim-canvas { display: none; }
+#anim-canvas.visible { display: block; }
+#main-canvas.hidden { display: none; }
+
+.canvas-hint {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(8,8,16,.9);
+  border: 1px solid var(--border2);
+  border-radius: 3px;
+  padding: 5px 14px;
+  font-size: .6rem;
+  color: var(--muted);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.canvas-hint b { color: var(--acc); }
+
+/* ── RIGHT PANEL ── */
+.right-panel {
+  width: 270px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow-y: auto;
+}
+.r-section { padding: 12px; border-bottom: 1px solid var(--border); }
+.r-title {
+  font-size: .55rem;
+  letter-spacing: 3px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+/* Skeleton */
+.skel-diagram { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 6px 0; }
+.skel-row { display: flex; align-items: center; gap: 5px; }
+.skel-bone {
+  width: 46px; height: 22px;
+  border-radius: 2px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .55rem;
+  cursor: pointer;
+  transition: all .1s;
+  border: 1px solid transparent;
+  letter-spacing: .5px;
+}
+.skel-bone:hover { filter: brightness(1.3); }
+.skel-bone.active { border-color: white; box-shadow: 0 0 8px currentColor; }
+.skel-connector { width: 1px; background: var(--border2); margin: 0 auto; }
+.skel-row-conn { height: 1px; background: var(--border2); width: 28px; }
+
+/* Val grid */
+.val-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 8px; }
+.val-cell { background: var(--card); border: 1px solid var(--border); border-radius: 2px; padding: 6px 8px; font-size: .58rem; }
+.val-cell .v { font-size: .82rem; color: var(--acc); }
+.val-cell .l { color: var(--muted); margin-top: 1px; }
+
+/* Sliders */
+.slider-row { margin-bottom: 8px; }
+.slider-label { display: flex; justify-content: space-between; font-size: .58rem; color: var(--muted); margin-bottom: 3px; }
+.slider-label b { color: var(--acc); font-weight: 400; }
+input[type=range] { width: 100%; accent-color: var(--acc); cursor: pointer; height: 3px; }
+
+/* Presets */
+.anim-preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 8px; }
+.anim-preset-btn {
+  background: var(--card);
+  border: 1px solid var(--border2);
+  color: var(--text);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .6rem;
+  padding: 6px 4px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .15s;
+  text-align: center;
+}
+.anim-preset-btn:hover { border-color: var(--acc3); color: var(--acc3); }
+.anim-preset-btn.active { border-color: var(--acc); color: var(--acc); background: rgba(0,255,204,.07); }
+
+/* Code output */
+.code-section { padding: 12px; flex: 1; }
+.code-pre {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 9px;
+  font-size: .58rem;
+  line-height: 1.9;
+  overflow-x: auto;
+  max-height: 180px;
+  overflow-y: auto;
+  white-space: pre;
+}
+.cm { color: var(--muted); }
+.kw { color: var(--acc3); }
+.st { color: #ff9955; }
+.nm { color: var(--acc); }
+
+/* Status bar */
+.statusbar {
+  height: 24px;
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 14px;
+  font-size: .56rem;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.sb-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); display: inline-block; margin-right: 4px; transition: background .3s; }
+.sb-dot.ok { background: var(--acc); box-shadow: 0 0 6px var(--acc); }
+.sb-dot.warn { background: var(--warn); }
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 34px;
+  left: 50%;
+  transform: translateX(-50%) translateY(12px);
+  background: var(--acc);
+  color: #000;
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 700;
+  font-size: .62rem;
+  padding: 7px 20px;
+  border-radius: 2px;
+  opacity: 0;
+  transition: all .2s;
+  pointer-events: none;
+  z-index: 9999;
+  letter-spacing: 1px;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+input[type=file] { display: none; }
+
+/* Layer order */
+.layer-order-panel { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.layer-list { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+.layer-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 4px 6px;
+  cursor: grab;
+  user-select: none;
+  transition: border-color .1s, background .1s;
+}
+.layer-item:active { cursor: grabbing; }
+.layer-item.drag-over { border-color: var(--acc); background: rgba(0,255,204,.07); }
+.layer-item.dragging  { opacity: .4; }
+.layer-num   { font-size: .55rem; color: var(--muted); width: 12px; }
+.layer-dot   { width: 7px; height: 7px; border-radius: 1px; flex-shrink: 0; }
+.layer-name  { flex: 1; font-size: .65rem; }
+.layer-btns  { display: flex; gap: 2px; }
+.layer-btns button {
+  background: var(--border);
+  border: none;
+  color: var(--muted);
+  padding: 1px 5px;
+  border-radius: 2px;
+  cursor: pointer;
+  font-size: .65rem;
+  line-height: 1.4;
+  transition: all .1s;
+}
+.layer-btns button:hover { background: var(--border2); color: var(--text); }
+
+/* Zoom */
+.zoom-bar {
+  position: absolute;
+  bottom: 44px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(8,8,16,.85);
+  border: 1px solid var(--border2);
+  border-radius: 3px;
+  padding: 5px 10px;
+  z-index: 10;
+}
+.zoom-bar label { font-size: .58rem; color: var(--muted); }
+.zoom-bar input[type=range] { width: 80px; accent-color: var(--acc); }
+.zoom-bar span  { font-size: .6rem; color: var(--acc); width: 36px; text-align: right; }
+.zoom-btn {
+  background: var(--card);
+  border: 1px solid var(--border2);
+  color: var(--text);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .65rem;
+  padding: 2px 7px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .12s;
+}
+.zoom-btn:hover { border-color: var(--acc); color: var(--acc); }
+
+/* ══════════════════════════════════════════
+   KEYFRAME EDITOR
+══════════════════════════════════════════ */
+.kf-section { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.kf-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.kf-title { font-size: .55rem; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; }
+.kf-btns { display: flex; gap: 4px; }
+.kf-btn {
+  background: var(--card);
+  border: 1px solid var(--border2);
+  color: var(--muted);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .55rem;
+  padding: 3px 7px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .12s;
+}
+.kf-btn:hover { border-color: var(--acc); color: var(--acc); }
+.kf-btn.active { border-color: var(--acc2); color: var(--acc2); background: rgba(255,45,107,.08); }
+.kf-btn.add { border-color: var(--acc); color: var(--acc); }
+.kf-btn.add:hover { background: rgba(0,255,204,.1); }
+.kf-list { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
+.kf-item {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+  transition: border-color .1s;
+}
+.kf-item.selected { border-color: var(--acc3); }
+.kf-item-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  cursor: pointer;
+  user-select: none;
+}
+.kf-item-header:hover { background: rgba(255,255,255,.02); }
+.kf-idx { font-size: .55rem; color: var(--muted); width: 18px; }
+.kf-t { font-size: .65rem; color: var(--warn); flex: 1; }
+.kf-preview {
+  font-size: .52rem;
+  color: var(--muted);
+  flex: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kf-actions { display: flex; gap: 3px; }
+.kf-act-btn {
+  background: transparent;
+  border: 1px solid var(--border2);
+  color: var(--muted);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .55rem;
+  padding: 2px 5px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .1s;
+}
+.kf-act-btn:hover { color: var(--text); border-color: var(--text); }
+.kf-act-btn.del:hover { color: var(--acc2); border-color: var(--acc2); }
+.kf-editor {
+  padding: 8px 10px;
+  background: rgba(0,0,0,.3);
+  border-top: 1px solid var(--border);
+  display: none;
+}
+.kf-item.selected .kf-editor { display: block; }
+.kf-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 5px; }
+.kf-field { display: flex; flex-direction: column; gap: 2px; }
+.kf-field label { font-size: .52rem; color: var(--muted); }
+.kf-field input {
+  background: var(--border);
+  border: 1px solid var(--border2);
+  color: var(--acc);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .65rem;
+  padding: 3px 6px;
+  border-radius: 2px;
+  width: 100%;
+}
+.kf-field input:focus { outline: none; border-color: var(--acc3); }
+.kf-save-row { display: flex; justify-content: flex-end; gap: 5px; margin-top: 6px; }
+.kf-save-btn {
+  background: var(--acc3);
+  border: none;
+  color: #fff;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .58rem;
+  padding: 4px 12px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .12s;
+}
+.kf-save-btn:hover { background: #9c7fff; }
+.kf-capture-btn {
+  background: var(--card);
+  border: 1px solid var(--acc);
+  color: var(--acc);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .58rem;
+  padding: 4px 10px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .12s;
+}
+.kf-capture-btn:hover { background: rgba(0,255,204,.1); }
+
+/* ══════════════════════════════════════════
+   MODAL (import/export char)
+══════════════════════════════════════════ */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.75);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  display: none;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  width: 520px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 0 80px rgba(0,0,0,.9);
+}
+.modal-head {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.modal-head h2 {
+  font-family: 'Orbitron', sans-serif;
+  font-size: .8rem;
+  letter-spacing: 3px;
+  color: var(--acc);
+}
+.modal-close {
+  background: transparent;
+  border: 1px solid var(--border2);
+  color: var(--muted);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .7rem;
+  padding: 3px 8px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .12s;
+}
+.modal-close:hover { border-color: var(--acc2); color: var(--acc2); }
+.modal-body { padding: 18px; overflow-y: auto; flex: 1; }
+.modal-row { margin-bottom: 14px; }
+.modal-label { font-size: .58rem; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+.modal-textarea {
+  width: 100%;
+  background: var(--card);
+  border: 1px solid var(--border2);
+  color: var(--acc);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .6rem;
+  padding: 8px;
+  border-radius: 3px;
+  resize: vertical;
+  min-height: 140px;
+  line-height: 1.7;
+}
+.modal-textarea:focus { outline: none; border-color: var(--acc3); }
+.modal-foot {
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.modal-btn {
+  background: var(--card);
+  border: 1px solid var(--border2);
+  color: var(--text);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: .62rem;
+  padding: 7px 16px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .12s;
+}
+.modal-btn:hover { border-color: var(--text); }
+.modal-btn.primary {
+  background: var(--acc);
+  color: #000;
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 700;
+  border: none;
+}
+.modal-btn.primary:hover { background: #33ffdd; }
+.modal-section-sep {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 14px 0;
+}
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- ══════════ TOPBAR ══════════ -->
+<div class="topbar">
+  <div class="logo">NANO RIG <sup>v6</sup></div>
+  <div class="sep"></div>
+  <div class="tab-group">
+    <button class="tab active" id="tab-pivot"   onclick="setMode('pivot')">① PIVOT</button>
+    <button class="tab"        id="tab-attach"  onclick="setMode('attach')">② ATTACH</button>
+    <button class="tab"        id="tab-preview" onclick="setMode('preview')">③ ANIMATE</button>
+  </div>
+  <div class="live-badge" id="live-badge"><div class="live-dot"></div>LIVE</div>
+  <div class="spacer"></div>
+  <div class="top-btns">
+    <button class="top-btn" onclick="openImportChar()">⬆ IMP. CHAR</button>
+    <button class="top-btn success" onclick="exportChar()">⬇ EXP. CHAR</button>
+    <div class="sep"></div>
+    <button class="top-btn" onclick="openImportAnim()">⬆ IMP. ANIM</button>
+    <button class="top-btn success" onclick="exportAnim()">⬇ EXP. ANIM</button>
+    <div class="sep"></div>
+    <button class="export-btn" id="export-btn" onclick="exportConfig()" disabled>⬇ CONFIG PY</button>
+  </div>
+</div>
+
+<!-- ══════════ MAIN ══════════ -->
+<div class="main">
+
+  <!-- PARTS PANEL -->
+  <div class="parts-panel">
+    <div class="panel-title">Partes del personaje</div>
+    <div id="parts-list"></div>
+  </div>
+
+  <!-- CANVAS -->
+  <div class="canvas-wrap">
+    <div class="canvas-container" id="canvas-container">
+      <canvas id="main-canvas" width="600" height="640"></canvas>
+      <canvas id="anim-canvas" width="600" height="640"></canvas>
+    </div>
+    <div class="zoom-bar" id="zoom-bar">
+      <label>ZOOM</label>
+      <input type="range" id="zoom-slider" min="50" max="300" value="100" oninput="setZoom(this.value)">
+      <span id="zoom-val">100%</span>
+      <button class="zoom-btn" onclick="setZoom(100)">1:1</button>
+      <button class="zoom-btn" onclick="setZoom(200)">2×</button>
+    </div>
+    <div class="canvas-hint" id="canvas-hint">
+      <b>①</b> Cargá un PNG → clic para marcar el <b>PIVOT</b>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+
+    <div class="r-section">
+      <div class="r-title">Esqueleto</div>
+      <div class="skel-diagram" id="skel-diagram"></div>
+    </div>
+
+    <div class="layer-order-panel">
+      <div class="r-title">Orden de capas <span style="color:var(--muted);font-size:.5rem">(atrás → adelante)</span></div>
+      <div class="layer-list" id="layer-list"></div>
+    </div>
+
+    <div class="r-section">
+      <div class="r-title">Parte activa: <span id="active-name" style="color:var(--acc)">—</span></div>
+      <div class="val-grid">
+        <div class="val-cell"><div class="v" id="v-pw">—</div><div class="l">img W</div></div>
+        <div class="val-cell"><div class="v" id="v-ph">—</div><div class="l">img H</div></div>
+        <div class="val-cell"><div class="v" id="v-px">—</div><div class="l">pivot X</div></div>
+        <div class="val-cell"><div class="v" id="v-py">—</div><div class="l">pivot Y</div></div>
+        <div class="val-cell"><div class="v" id="v-ax">—</div><div class="l">attach X</div></div>
+        <div class="val-cell"><div class="v" id="v-ay">—</div><div class="l">attach Y</div></div>
+      </div>
+    </div>
+
+    <!-- Animaciones predefinidas -->
+    <div class="r-section" id="anim-presets-section">
+      <div class="r-title">Animación predefinida</div>
+      <div class="anim-preset-grid">
+        <button class="anim-preset-btn active" onclick="setPreset('walk')"  id="preset-walk">🚶 CAMINAR</button>
+        <button class="anim-preset-btn"        onclick="setPreset('idle')"  id="preset-idle">😐 IDLE</button>
+        <button class="anim-preset-btn"        onclick="setPreset('run')"   id="preset-run">🏃 CORRER</button>
+        <button class="anim-preset-btn"        onclick="setPreset('fight')" id="preset-fight">👊 PELEAR</button>
+        <button class="anim-preset-btn"        onclick="setPreset('jump')"  id="preset-jump">⬆ SALTAR</button>
+        <button class="anim-preset-btn"        onclick="setPreset('dance')" id="preset-dance">💃 BAILAR</button>
+      </div>
+    </div>
+
+    <!-- Parámetros de animación -->
+    <div class="r-section">
+      <div class="r-title">Parámetros</div>
+      <div class="slider-row">
+        <div class="slider-label">Bob vertical <b id="l-bob">18px</b></div>
+        <input type="range" min="0" max="150" value="18" oninput="sp('bob',this,v=>`${v}px`)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Velocidad <b id="l-speed">2.5/s</b></div>
+        <input type="range" min="5" max="80" value="25" oninput="sp('speed',this,v=>`${(v/10).toFixed(1)}/s`,10)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Swing brazos <b id="l-arm">18°</b></div>
+        <input type="range" min="0" max="80" value="18" oninput="sp('arm',this,v=>`${v}°`)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Swing piernas <b id="l-leg">22°</b></div>
+        <input type="range" min="0" max="80" value="22" oninput="sp('leg',this,v=>`${v}°`)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Body tilt <b id="l-tilt">4°</b></div>
+        <input type="range" min="0" max="20" value="4" oninput="sp('tilt',this,v=>`${v}°`)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Head nod <b id="l-head">6°</b></div>
+        <input type="range" min="0" max="20" value="6" oninput="sp('head',this,v=>`${v}°`)">
+      </div>
+    </div>
+
+    <!-- ════ KEYFRAME EDITOR ════ -->
+    <div class="kf-section">
+      <div class="kf-header">
+        <div class="kf-title">Keyframes · <span id="kf-preset-label" style="color:var(--warn)">WALK</span></div>
+        <div class="kf-btns">
+          <button class="kf-btn add" onclick="addKeyframe()" title="Agregar keyframe con valores actuales">+ KF</button>
+          <button class="kf-btn" onclick="sortKeyframes()" title="Ordenar por tiempo">↕ SORT</button>
+        </div>
+      </div>
+      <div class="kf-list" id="kf-list"></div>
+    </div>
+
+    <!-- Code output -->
+    <div class="code-section">
+      <div class="r-title">Config Python</div>
+      <div class="code-pre" id="code-pre"><span class="cm"># Cargá las partes para generar la config</span></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Status bar -->
+<div class="statusbar">
+  <span><span class="sb-dot" id="dot-parts"></span><span id="st-parts">0/6 partes</span></span>
+  <span><span class="sb-dot" id="dot-pivots"></span><span id="st-pivots">0/6 pivots</span></span>
+  <span><span class="sb-dot" id="dot-attach"></span><span id="st-attach">0/5 attach</span></span>
+  <span style="margin-left:auto" id="st-cursor">—</span>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ══════════ MODAL IMPORT CHAR ══════════ -->
+<div class="modal-overlay" id="modal-import-char">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>IMPORTAR PERSONAJE</h2>
+      <button class="modal-close" onclick="closeModal('modal-import-char')">✕ CERRAR</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-row">
+        <div class="modal-label">Desde archivo .nanochar</div>
+        <input type="file" id="import-char-file" accept=".nanochar,.json" onchange="importCharFromFile(event)">
+        <button class="modal-btn" onclick="document.getElementById('import-char-file').click()" style="width:100%;margin-bottom:10px">⬆ Seleccionar archivo .nanochar</button>
+      </div>
+      <hr class="modal-section-sep">
+      <div class="modal-row">
+        <div class="modal-label">O pegá el JSON aquí</div>
+        <textarea class="modal-textarea" id="import-char-json" placeholder='{ "version": "nanorig-v6", "parts": {...}, "layerOrder": [...] }'></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="modal-btn" onclick="closeModal('modal-import-char')">Cancelar</button>
+      <button class="modal-btn primary" onclick="importCharFromJSON()">⬆ IMPORTAR</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MODAL EXPORT CHAR ══════════ -->
+<div class="modal-overlay" id="modal-export-char">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>EXPORTAR PERSONAJE</h2>
+      <button class="modal-close" onclick="closeModal('modal-export-char')">✕ CERRAR</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-row">
+        <div class="modal-label">JSON del personaje (imágenes embebidas en base64)</div>
+        <textarea class="modal-textarea" id="export-char-json" readonly placeholder="Generando..."></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="modal-btn" onclick="closeModal('modal-export-char')">Cerrar</button>
+      <button class="modal-btn primary" onclick="downloadCharFile()">⬇ DESCARGAR .nanochar</button>
+      <button class="modal-btn" onclick="copyCharJSON()">⎘ COPIAR JSON</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MODAL IMPORT ANIM ══════════ -->
+<div class="modal-overlay" id="modal-import-anim">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>IMPORTAR ANIMACIÓN</h2>
+      <button class="modal-close" onclick="closeModal('modal-import-anim')">✕ CERRAR</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-row">
+        <div class="modal-label">Desde archivo .nanoanim</div>
+        <input type="file" id="import-anim-file" accept=".nanoanim,.json" onchange="importAnimFromFile(event)">
+        <button class="modal-btn" onclick="document.getElementById('import-anim-file').click()" style="width:100%;margin-bottom:10px">⬆ Seleccionar archivo .nanoanim</button>
+      </div>
+      <hr class="modal-section-sep">
+      <div class="modal-row">
+        <div class="modal-label">O pegá el JSON aquí</div>
+        <textarea class="modal-textarea" id="import-anim-json" placeholder='{ "version": "nanorig-v6", "preset": "walk", "params": {...}, "keyframes": [...] }'></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="modal-btn" onclick="closeModal('modal-import-anim')">Cancelar</button>
+      <button class="modal-btn primary" onclick="importAnimFromJSON()">⬆ IMPORTAR</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MODAL EXPORT ANIM ══════════ -->
+<div class="modal-overlay" id="modal-export-anim">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>EXPORTAR ANIMACIÓN</h2>
+      <button class="modal-close" onclick="closeModal('modal-export-anim')">✕ CERRAR</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-row">
+        <div class="modal-label">JSON de la animación activa</div>
+        <textarea class="modal-textarea" id="export-anim-json" readonly placeholder="Generando..."></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="modal-btn" onclick="closeModal('modal-export-anim')">Cerrar</button>
+      <button class="modal-btn primary" onclick="downloadAnimFile()">⬇ DESCARGAR .nanoanim</button>
+      <button class="modal-btn" onclick="copyAnimJSON()">⎘ COPIAR JSON</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════ -->
+<script>
+// ════════════════════════════════════════════════
+// DEFINICIÓN DE PARTES
+// ════════════════════════════════════════════════
+const PARTS = [
+  { id:'torso', label:'TORSO', color:'#5599ff', parent:null,    pivotHint:'centro cadera',      attachHint:'—' },
+  { id:'head',  label:'HEAD',  color:'#ff6060', parent:'torso', pivotHint:'base del cuello',     attachHint:'en torso: cuello' },
+  { id:'arm_r', label:'ARM R', color:'#44ffaa', parent:'torso', pivotHint:'hombro derecho',      attachHint:'en torso: hombro R' },
+  { id:'arm_l', label:'ARM L', color:'#ff55cc', parent:'torso', pivotHint:'hombro izquierdo',    attachHint:'en torso: hombro L' },
+  { id:'leg_r', label:'LEG R', color:'#ffaa44', parent:'torso', pivotHint:'cadera derecha',      attachHint:'en torso: cadera R' },
+  { id:'leg_l', label:'LEG L', color:'#aa55ff', parent:'torso', pivotHint:'cadera izquierda',    attachHint:'en torso: cadera L' },
+];
+
+const state = {};
+PARTS.forEach(p => {
+  state[p.id] = { img:null, src:null, w:0, h:0, pivot:null, attach:null, scale:1.0 };
+});
+
+let layerOrder = ['leg_r', 'leg_l', 'arm_r', 'torso', 'arm_l', 'head'];
+let activePart = 'torso';
+let mode = 'pivot';
+let animParams = { bob:18, speed:2.5, tilt:4, arm:18, leg:22, head:6 };
+let currentPreset = 'walk';
+let animRAF = null;
+let animT = 0;
+let lastTS = null;
+let zoomLevel = 1.0;
+
+const canvas  = document.getElementById('main-canvas');
+const ctx     = canvas.getContext('2d');
+const animCvs = document.getElementById('anim-canvas');
+const animCtx = animCvs.getContext('2d');
+const CW = 600, CH = 640;
+
+// ════════════════════════════════════════════════
+// KEYFRAMES
+// ════════════════════════════════════════════════
+// keyframeStore: { presetName → [ {t, bob, speed, tilt, arm, leg, head}, ... ] }
+// Default keyframes for each preset are derived from PRESETS (2 kf each)
+const keyframeStore = {};
+let selectedKF = null; // { preset, index }
+
+const PRESETS = {
+  walk:  { bob:18, speed:2.5, tilt:4,  arm:18, leg:22, head:6  },
+  idle:  { bob:4,  speed:.8,  tilt:1,  arm:5,  leg:3,  head:3  },
+  run:   { bob:28, speed:5.0, tilt:10, arm:40, leg:45, head:8  },
+  fight: { bob:10, speed:3.5, tilt:6,  arm:60, leg:30, head:5  },
+  jump:  { bob:35, speed:1.5, tilt:3,  arm:30, leg:50, head:10 },
+  dance: { bob:22, speed:3.0, tilt:12, arm:35, leg:28, head:15 },
+};
+
+// Initialize keyframe store with default 2 keyframes per preset
+Object.entries(PRESETS).forEach(([name, p]) => {
+  keyframeStore[name] = [
+    { t: 0.0, ...p },
+    { t: 1.0, ...p },
+  ];
+});
+
+function getKeyframes() {
+  return keyframeStore[currentPreset] || [];
+}
+
+function setKeyframes(kfs) {
+  keyframeStore[currentPreset] = kfs;
+}
+
+// Returns interpolated params at time t (0..1) using keyframes
+function evalKeyframes(t) {
+  const kfs = getKeyframes();
+  if (!kfs.length) return animParams;
+  if (kfs.length === 1) return { ...kfs[0] };
+
+  // Find surrounding keyframes
+  const sorted = [...kfs].sort((a,b) => a.t - b.t);
+  if (t <= sorted[0].t) return { ...sorted[0] };
+  if (t >= sorted[sorted.length-1].t) return { ...sorted[sorted.length-1] };
+
+  let a = sorted[0], b = sorted[1];
+  for (let i = 0; i < sorted.length - 1; i++) {
+    if (t >= sorted[i].t && t <= sorted[i+1].t) {
+      a = sorted[i]; b = sorted[i+1]; break;
+    }
+  }
+  const alpha = (t - a.t) / (b.t - a.t);
+  const lerp = (x, y) => x + (y - x) * alpha;
+  return {
+    bob:   lerp(a.bob,   b.bob),
+    speed: lerp(a.speed, b.speed),
+    tilt:  lerp(a.tilt,  b.tilt),
+    arm:   lerp(a.arm,   b.arm),
+    leg:   lerp(a.leg,   b.leg),
+    head:  lerp(a.head,  b.head),
+  };
+}
+
+function buildKFList() {
+  const list = document.getElementById('kf-list');
+  const label = document.getElementById('kf-preset-label');
+  label.textContent = currentPreset.toUpperCase();
+  const kfs = getKeyframes();
+  list.innerHTML = '';
+
+  if (!kfs.length) {
+    list.innerHTML = '<div style="font-size:.58rem;color:var(--muted);padding:6px 4px">Sin keyframes — usá + KF para agregar</div>';
+    return;
+  }
+
+  kfs.forEach((kf, idx) => {
+    const isSel = selectedKF && selectedKF.preset === currentPreset && selectedKF.index === idx;
+    const item = document.createElement('div');
+    item.className = 'kf-item' + (isSel ? ' selected' : '');
+    item.innerHTML = `
+      <div class="kf-item-header" onclick="toggleSelectKF(${idx})">
+        <span class="kf-idx">#${idx}</span>
+        <span class="kf-t">t=${kf.t.toFixed(2)}</span>
+        <span class="kf-preview">bob:${kf.bob} sp:${kf.speed} arm:${kf.arm}° leg:${kf.leg}°</span>
+        <span class="kf-actions">
+          <button class="kf-act-btn" onclick="duplicateKF(event,${idx})" title="Duplicar">⎘</button>
+          <button class="kf-act-btn del" onclick="deleteKF(event,${idx})" title="Eliminar">✕</button>
+        </span>
+      </div>
+      <div class="kf-editor">
+        <div class="kf-field-row">
+          <div class="kf-field"><label>TIEMPO (0–1)</label><input type="number" min="0" max="1" step="0.01" value="${kf.t.toFixed(2)}" data-kf="${idx}" data-key="t"></div>
+          <div class="kf-field"><label>BOB PX (0–150)</label><input type="number" min="0" max="150" step="1" value="${kf.bob}" data-kf="${idx}" data-key="bob"></div>
+        </div>
+        <div class="kf-field-row">
+          <div class="kf-field"><label>VELOCIDAD (0.5–8)</label><input type="number" min="0.5" max="8" step="0.1" value="${kf.speed}" data-kf="${idx}" data-key="speed"></div>
+          <div class="kf-field"><label>TILT° (0–20)</label><input type="number" min="0" max="20" step="1" value="${kf.tilt}" data-kf="${idx}" data-key="tilt"></div>
+        </div>
+        <div class="kf-field-row">
+          <div class="kf-field"><label>BRAZOS° (0–80)</label><input type="number" min="0" max="80" step="1" value="${kf.arm}" data-kf="${idx}" data-key="arm"></div>
+          <div class="kf-field"><label>PIERNAS° (0–80)</label><input type="number" min="0" max="80" step="1" value="${kf.leg}" data-kf="${idx}" data-key="leg"></div>
+        </div>
+        <div class="kf-field-row">
+          <div class="kf-field"><label>HEAD NOD° (0–20)</label><input type="number" min="0" max="20" step="1" value="${kf.head}" data-kf="${idx}" data-key="head"></div>
+          <div class="kf-field"></div>
+        </div>
+        <div class="kf-save-row">
+          <button class="kf-capture-btn" onclick="captureCurrentToKF(${idx})">⊙ CAPTURAR ACTUAL</button>
+          <button class="kf-save-btn" onclick="saveKF(${idx})">✓ GUARDAR KF</button>
+        </div>
+      </div>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function toggleSelectKF(idx) {
+  if (selectedKF && selectedKF.preset === currentPreset && selectedKF.index === idx) {
+    selectedKF = null;
+  } else {
+    selectedKF = { preset: currentPreset, index: idx };
+  }
+  buildKFList();
+}
+
+function addKeyframe() {
+  const kfs = getKeyframes();
+  const newKF = {
+    t: parseFloat((kfs.length ? Math.min(kfs[kfs.length-1].t + 0.25, 1.0) : 0.0).toFixed(2)),
+    ...animParams
+  };
+  kfs.push(newKF);
+  setKeyframes(kfs);
+  selectedKF = { preset: currentPreset, index: kfs.length - 1 };
+  buildKFList();
+  toast(`✓ KF #${kfs.length-1} agregado (t=${newKF.t})`);
+  updateCode();
+}
+
+function deleteKF(e, idx) {
+  e.stopPropagation();
+  const kfs = getKeyframes();
+  if (kfs.length <= 1) { toast('⚠ Debe quedar al menos 1 keyframe'); return; }
+  kfs.splice(idx, 1);
+  setKeyframes(kfs);
+  if (selectedKF && selectedKF.index === idx) selectedKF = null;
+  buildKFList();
+  toast(`✓ KF #${idx} eliminado`);
+  updateCode();
+}
+
+function duplicateKF(e, idx) {
+  e.stopPropagation();
+  const kfs = getKeyframes();
+  const copy = { ...kfs[idx], t: parseFloat(Math.min(kfs[idx].t + 0.1, 1.0).toFixed(2)) };
+  kfs.splice(idx + 1, 0, copy);
+  setKeyframes(kfs);
+  selectedKF = { preset: currentPreset, index: idx + 1 };
+  buildKFList();
+  toast(`✓ KF #${idx} duplicado`);
+  updateCode();
+}
+
+function saveKF(idx) {
+  const kfs = getKeyframes();
+  const item = document.querySelector(`.kf-item.selected`);
+  if (!item) return;
+  const inputs = item.querySelectorAll('input[data-kf]');
+  inputs.forEach(inp => {
+    const key = inp.dataset.key;
+    const val = parseFloat(inp.value);
+    if (!isNaN(val)) kfs[idx][key] = val;
+  });
+  setKeyframes(kfs);
+  buildKFList();
+  toast(`✓ KF #${idx} guardado`);
+  updateCode();
+}
+
+function captureCurrentToKF(idx) {
+  const kfs = getKeyframes();
+  const prev = kfs[idx].t;
+  kfs[idx] = { t: prev, ...animParams };
+  setKeyframes(kfs);
+  buildKFList();
+  toast(`⊙ KF #${idx} capturado desde sliders`);
+  updateCode();
+}
+
+function sortKeyframes() {
+  const kfs = getKeyframes();
+  kfs.sort((a,b) => a.t - b.t);
+  setKeyframes(kfs);
+  buildKFList();
+  toast('↕ Keyframes ordenados por tiempo');
+  updateCode();
+}
+
+// ════════════════════════════════════════════════
+// PRESETS
+// ════════════════════════════════════════════════
+function setPreset(name) {
+  currentPreset = name;
+  const p = PRESETS[name];
+  animParams = { ...p };
+  const sliders = document.querySelectorAll('input[type=range]');
+  const vals = { bob: p.bob, speed: p.speed*10, arm: p.arm, leg: p.leg, tilt: p.tilt, head: p.head };
+  const map = { bob:0, speed:1, arm:2, leg:3, tilt:4, head:5 };
+  Object.entries(map).forEach(([key, idx]) => {
+    if (sliders[idx]) sliders[idx].value = vals[key];
+  });
+  document.getElementById('l-bob').textContent   = `${p.bob}px`;
+  document.getElementById('l-speed').textContent = `${p.speed.toFixed(1)}/s`;
+  document.getElementById('l-arm').textContent   = `${p.arm}°`;
+  document.getElementById('l-leg').textContent   = `${p.leg}°`;
+  document.getElementById('l-tilt').textContent  = `${p.tilt}°`;
+  document.getElementById('l-head').textContent  = `${p.head}°`;
+  document.querySelectorAll('.anim-preset-btn').forEach(b => b.classList.remove('active'));
+  const btn = document.getElementById('preset-'+name);
+  if (btn) btn.classList.add('active');
+  selectedKF = null;
+  buildKFList();
+  updateCode();
+}
+
+// ════════════════════════════════════════════════
+// EXPORT / IMPORT PERSONAJE
+// ════════════════════════════════════════════════
+function exportChar() {
+  const ready = PARTS.filter(p => state[p.id].img);
+  if (!ready.length) { toast('⚠ No hay partes cargadas'); return; }
+
+  const data = {
+    version: 'nanorig-v6',
+    layerOrder: layerOrder,
+    parts: {}
+  };
+  ready.forEach(p => {
+    const s = state[p.id];
+    data.parts[p.id] = {
+      src:    s.src,
+      w:      s.w,
+      h:      s.h,
+      pivot:  s.pivot,
+      attach: s.attach,
+      scale:  s.scale
+    };
+  });
+
+  const json = JSON.stringify(data, null, 2);
+  document.getElementById('export-char-json').value = json;
+  document.getElementById('modal-export-char').classList.add('open');
+}
+
+function openImportChar() {
+  document.getElementById('import-char-json').value = '';
+  document.getElementById('modal-import-char').classList.add('open');
+}
+
+function importCharFromFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    document.getElementById('import-char-json').value = ev.target.result;
+    toast('Archivo leído — presioná IMPORTAR para aplicar');
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function importCharFromJSON() {
+  const txt = document.getElementById('import-char-json').value.trim();
+  if (!txt) { toast('⚠ Pegá el JSON primero'); return; }
+  let data;
+  try { data = JSON.parse(txt); } catch(err) { toast('⚠ JSON inválido: ' + err.message); return; }
+  if (!data.parts) { toast('⚠ JSON sin campo "parts"'); return; }
+
+  let loaded = 0;
+  const partIds = Object.keys(data.parts);
+  let pending = partIds.length;
+
+  partIds.forEach(partId => {
+    const pd = data.parts[partId];
+    if (!pd.src) { pending--; if (!pending) finalize(); return; }
+    const img = new Image();
+    img.onload = () => {
+      state[partId].img    = img;
+      state[partId].src    = pd.src;
+      state[partId].w      = pd.w || img.naturalWidth;
+      state[partId].h      = pd.h || img.naturalHeight;
+      state[partId].pivot  = pd.pivot  || null;
+      state[partId].attach = pd.attach || null;
+      state[partId].scale  = pd.scale  ?? 1.0;
+      loaded++;
+      pending--;
+      if (!pending) finalize();
+    };
+    img.onerror = () => { pending--; if (!pending) finalize(); };
+    img.src = pd.src;
+  });
+
+  function finalize() {
+    if (data.layerOrder) layerOrder = data.layerOrder;
+    buildPartsList(); buildSkeleton(); buildLayerList();
+    updateDetail(); updateStatus(); updateCode(); redraw();
+    closeModal('modal-import-char');
+    toast(`✓ Personaje importado — ${loaded} partes`);
+  }
+
+  if (!pending) finalize();
+}
+
+function downloadCharFile() {
+  const txt = document.getElementById('export-char-json').value;
+  if (!txt) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
+  a.download = 'personaje.nanochar';
+  a.click();
+  toast('⬇ personaje.nanochar descargado');
+}
+
+function copyCharJSON() {
+  const txt = document.getElementById('export-char-json').value;
+  navigator.clipboard.writeText(txt).then(() => toast('⎘ JSON copiado al clipboard'))
+    .catch(() => toast('⚠ Error al copiar'));
+}
+
+// ════════════════════════════════════════════════
+// EXPORT / IMPORT ANIMACIÓN
+// ════════════════════════════════════════════════
+function exportAnim() {
+  const data = buildAnimJSON();
+  document.getElementById('export-anim-json').value = JSON.stringify(data, null, 2);
+  document.getElementById('modal-export-anim').classList.add('open');
+}
+
+function buildAnimJSON() {
+  return {
+    version: 'nanorig-v6',
+    preset: currentPreset,
+    params: { ...animParams },
+    keyframes: getKeyframes(),
+    allKeyframes: keyframeStore,
+  };
+}
+
+function openImportAnim() {
+  document.getElementById('import-anim-json').value = '';
+  document.getElementById('modal-import-anim').classList.add('open');
+}
+
+function importAnimFromFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    document.getElementById('import-anim-json').value = ev.target.result;
+    toast('Archivo leído — presioná IMPORTAR para aplicar');
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function importAnimFromJSON() {
+  const txt = document.getElementById('import-anim-json').value.trim();
+  if (!txt) { toast('⚠ Pegá el JSON primero'); return; }
+  let data;
+  try { data = JSON.parse(txt); } catch(err) { toast('⚠ JSON inválido: ' + err.message); return; }
+
+  if (data.allKeyframes) {
+    Object.assign(keyframeStore, data.allKeyframes);
+  } else if (data.keyframes && data.preset) {
+    keyframeStore[data.preset] = data.keyframes;
+  }
+
+  if (data.params) animParams = { ...data.params };
+  if (data.preset) {
+    setPreset(data.preset);
+  } else {
+    buildKFList();
+  }
+
+  syncSlidersFromParams();
+  closeModal('modal-import-anim');
+  updateCode();
+  toast('✓ Animación importada');
+}
+
+function syncSlidersFromParams() {
+  const p = animParams;
+  document.getElementById('l-bob').textContent   = `${p.bob}px`;
+  document.getElementById('l-speed').textContent = `${p.speed.toFixed(1)}/s`;
+  document.getElementById('l-arm').textContent   = `${p.arm}°`;
+  document.getElementById('l-leg').textContent   = `${p.leg}°`;
+  document.getElementById('l-tilt').textContent  = `${p.tilt}°`;
+  document.getElementById('l-head').textContent  = `${p.head}°`;
+}
+
+function downloadAnimFile() {
+  const txt = document.getElementById('export-anim-json').value;
+  if (!txt) return;
+  const name = currentPreset + '_anim.nanoanim';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
+  a.download = name;
+  a.click();
+  toast(`⬇ ${name} descargado`);
+}
+
+function copyAnimJSON() {
+  const txt = document.getElementById('export-anim-json').value;
+  navigator.clipboard.writeText(txt).then(() => toast('⎘ JSON copiado al clipboard'))
+    .catch(() => toast('⚠ Error al copiar'));
+}
+
+// ════════════════════════════════════════════════
+// MODALES
+// ════════════════════════════════════════════════
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// Close on overlay click
+document.querySelectorAll('.modal-overlay').forEach(ov => {
+  ov.addEventListener('click', e => {
+    if (e.target === ov) ov.classList.remove('open');
+  });
+});
+
+// ════════════════════════════════════════════════
+// BUILD UI
+// ════════════════════════════════════════════════
+function buildPartsList() {
+  const list = document.getElementById('parts-list');
+  list.innerHTML = '';
+  PARTS.forEach(p => {
+    const s  = state[p.id];
+    const loaded    = !!s.img;
+    const hasPivot  = !!s.pivot;
+    const hasAttach = p.parent === null || !!s.attach;
+    const done = loaded && hasPivot && hasAttach;
+    const half = loaded && (!hasPivot || !hasAttach);
+
+    const div = document.createElement('div');
+    div.className = 'part-card' + (p.id === activePart ? ' active' : '');
+    div.style.setProperty('--part-color', p.color);
+
+    div.innerHTML = `
+      <div class="pc-header">
+        <div class="pc-dot" style="background:${p.color}"></div>
+        <div class="pc-name">${p.label}</div>
+        <div class="pc-status ${done?'done':half?'half':''}">${done?'OK':half?'½':'—'}</div>
+      </div>
+      <button class="pc-load-btn" style="--part-color:${p.color}" data-part="${p.id}">
+        ${loaded ? '↺ cambiar PNG' : '+ cargar PNG'}
+      </button>
+      <input type="file" id="file-${p.id}" accept="image/png,image/webp" data-part="${p.id}" style="display:none;">
+      ${loaded ? `<div class="pc-info">
+        ${s.w}×${s.h}px &nbsp;|&nbsp;
+        pivot: ${s.pivot ? `<span>(${s.pivot.x},${s.pivot.y})</span>` : '<span style="color:#ff4d6d">—</span>'}
+        ${p.parent ? `<br>attach: ${s.attach ? `<span>(${s.attach.x},${s.attach.y})</span>` : '<span style="color:#ff4d6d">—</span>'}` : ''}
+      </div>
+      <div class="pc-scale-row">
+        <label>ESCALA</label>
+        <input type="range" min="20" max="200" value="${Math.round((s.scale||1)*100)}"
+          oninput="setPartScale('${p.id}', this.value); this.nextElementSibling.textContent=this.value+'%'">
+        <span class="pc-scale-val">${Math.round((s.scale||1)*100)}%</span>
+      </div>` : ''}
+    `;
+    list.appendChild(div);
+
+    const loadBtn   = div.querySelector('.pc-load-btn');
+    const fileInput = div.querySelector(`#file-${p.id}`);
+    loadBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', e => {
+      if (e.target.files.length > 0) loadPartImage(p.id, e.target.files[0]);
+    });
+    div.addEventListener('click', (e) => {
+      if (!e.target.closest('.pc-load-btn')) selectPart(p.id);
+    });
+  });
+}
+
+function buildLayerList() {
+  const el = document.getElementById('layer-list');
+  el.innerHTML = '';
+  layerOrder.forEach((id, idx) => {
+    const p = PARTS.find(x => x.id === id);
+    if (!p) return;
+    const item = document.createElement('div');
+    item.className = 'layer-item';
+    item.draggable = true;
+    item.dataset.id = id;
+    item.innerHTML = `
+      <span class="layer-num">${idx+1}</span>
+      <span class="layer-dot" style="background:${p.color}"></span>
+      <span class="layer-name">${p.label}</span>
+      <span class="layer-btns">
+        <button title="Subir" onclick="moveLayer('${id}',-1)">▲</button>
+        <button title="Bajar" onclick="moveLayer('${id}',+1)">▼</button>
+      </span>`;
+    item.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('text/plain', id);
+      item.classList.add('dragging');
+    });
+    item.addEventListener('dragend', () => item.classList.remove('dragging'));
+    item.addEventListener('dragover', e => { e.preventDefault(); item.classList.add('drag-over'); });
+    item.addEventListener('dragleave', () => item.classList.remove('drag-over'));
+    item.addEventListener('drop', e => {
+      e.preventDefault();
+      item.classList.remove('drag-over');
+      const fromId = e.dataTransfer.getData('text/plain');
+      if (fromId === id) return;
+      const fromIdx = layerOrder.indexOf(fromId);
+      const toIdx   = layerOrder.indexOf(id);
+      layerOrder.splice(fromIdx, 1);
+      layerOrder.splice(toIdx, 0, fromId);
+      buildLayerList(); updateCode();
+    });
+    el.appendChild(item);
+  });
+}
+
+function moveLayer(id, dir) {
+  const idx = layerOrder.indexOf(id);
+  const newIdx = idx + dir;
+  if (newIdx < 0 || newIdx >= layerOrder.length) return;
+  layerOrder.splice(idx, 1);
+  layerOrder.splice(newIdx, 0, id);
+  buildLayerList(); updateCode();
+}
+
+function setPartScale(partId, val) {
+  state[partId].scale = parseFloat(val) / 100;
+  updateCode();
+}
+
+function setZoom(val) {
+  zoomLevel = parseFloat(val) / 100;
+  document.getElementById('zoom-slider').value = val;
+  document.getElementById('zoom-val').textContent = Math.round(val) + '%';
+  const c = document.getElementById('canvas-container');
+  c.style.transform = `scale(${zoomLevel})`;
+  c.style.transformOrigin = 'center center';
+}
+
+document.getElementById('canvas-container').addEventListener('wheel', e => {
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? -10 : 10;
+  const newVal = Math.min(300, Math.max(50, Math.round(zoomLevel * 100) + delta));
+  setZoom(newVal);
+}, { passive: false });
+
+function buildSkeleton() {
+  const el = document.getElementById('skel-diagram');
+  const bg = id => state[id].img && state[id].pivot ? PARTS.find(p=>p.id===id).color+'22' : 'var(--card)';
+  const mk = (id, lbl) => {
+    const s = state[id];
+    const done = s.img && s.pivot && (PARTS.find(p=>p.id===id).parent===null||s.attach);
+    const c = PARTS.find(p=>p.id===id).color;
+    return `<div class="skel-bone ${id===activePart?'active':''}"
+      style="background:${bg(id)};color:${c};border-color:${id===activePart?c:'transparent'}"
+      onclick="selectPart('${id}')">${lbl}${done?'✓':''}</div>`;
+  };
+  el.innerHTML = `
+    ${mk('head','HEAD')}
+    <div class="skel-connector" style="height:12px"></div>
+    ${mk('torso','TORSO')}
+    <div class="skel-connector" style="height:8px"></div>
+    <div class="skel-row">
+      ${mk('arm_r','ARM R')}
+      <div class="skel-row-conn"></div>
+      <div style="width:6px"></div>
+      <div class="skel-row-conn"></div>
+      ${mk('arm_l','ARM L')}
+    </div>
+    <div class="skel-connector" style="height:10px"></div>
+    <div class="skel-row">
+      ${mk('leg_r','LEG R')}
+      <div class="skel-row-conn"></div>
+      <div style="width:6px"></div>
+      <div class="skel-row-conn"></div>
+      ${mk('leg_l','LEG L')}
+    </div>
+  `;
+}
+
+// ════════════════════════════════════════════════
+// CARGA IMÁGENES
+// ════════════════════════════════════════════════
+function loadPartImage(partId, file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      state[partId].img    = img;
+      state[partId].src    = e.target.result;
+      state[partId].w      = img.naturalWidth;
+      state[partId].h      = img.naturalHeight;
+      state[partId].pivot  = null;
+      state[partId].attach = null;
+      buildPartsList(); buildSkeleton(); selectPart(partId); updateStatus();
+      toast(`${partId.toUpperCase()} cargado — ${img.naturalWidth}×${img.naturalHeight}px`);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ════════════════════════════════════════════════
+// SELECCIÓN Y MODOS
+// ════════════════════════════════════════════════
+function selectPart(id) {
+  activePart = id;
+  buildPartsList(); buildSkeleton(); updateDetail(); redraw();
+}
+
+function setMode(m) {
+  mode = m;
+  ['pivot','attach','preview'].forEach(x => {
+    document.getElementById('tab-'+x).classList.toggle('active', x===m);
+  });
+  updateHint();
+  if (m === 'preview') {
+    canvas.classList.add('hidden');
+    animCvs.classList.add('visible');
+    document.getElementById('live-badge').classList.add('visible');
+    startAnimation();
+  } else {
+    stopAnimation();
+    canvas.classList.remove('hidden');
+    animCvs.classList.remove('visible');
+    document.getElementById('live-badge').classList.remove('visible');
+    redraw();
+  }
+}
+
+function updateHint() {
+  const hint = document.getElementById('canvas-hint');
+  const p = PARTS.find(x => x.id === activePart);
+  if (mode === 'pivot') {
+    hint.innerHTML = `<b>PIVOT</b> — clic: punto de rotación de <b style="color:${p?.color}">${p?.label}</b> (${p?.pivotHint})`;
+  } else if (mode === 'attach') {
+    hint.innerHTML = `<b>ATTACH</b> — clic en el <b>TORSO</b>: dónde se conecta <b style="color:${p?.color}">${p?.label}</b>`;
+  } else {
+    hint.innerHTML = `<b>ANIMATE</b> — preview en vivo · keyframes activos · <b>⬇ EXP. ANIM</b> para exportar`;
+  }
+}
+
+// ════════════════════════════════════════════════
+// ANIMACIÓN EN TIEMPO REAL (con soporte keyframes)
+// ════════════════════════════════════════════════
+function startAnimation() {
+  if (animRAF) cancelAnimationFrame(animRAF);
+  lastTS = null;
+  function loop(ts) {
+    if (!lastTS) lastTS = ts;
+    const dt = (ts - lastTS) / 1000;
+    lastTS = ts;
+    animT += dt;
+    drawAnimFrame(animT);
+    animRAF = requestAnimationFrame(loop);
+  }
+  animRAF = requestAnimationFrame(loop);
+}
+
+function stopAnimation() {
+  if (animRAF) { cancelAnimationFrame(animRAF); animRAF = null; }
+}
+
+function rotatePoint(x, y, px, py, angleDeg) {
+  const rad = angleDeg * Math.PI / 180;
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+  const dx = x - px, dy = y - py;
+  return { x: px + dx * cos - dy * sin, y: py + dx * sin + dy * cos };
+}
+
+function drawAnimFrame(t) {
+  const ac = animCtx;
+  ac.clearRect(0, 0, CW, CH);
+  ac.fillStyle = '#0a0a14';
+  ac.fillRect(0, 0, CW, CH);
+  ac.strokeStyle = '#1a1a28';
+  ac.lineWidth = 1;
+  for (let x = 0; x < CW; x += 40) { ac.beginPath(); ac.moveTo(x,0); ac.lineTo(x,CH); ac.stroke(); }
+  for (let y = 0; y < CH; y += 40) { ac.beginPath(); ac.moveTo(0,y); ac.lineTo(CW,y); ac.stroke(); }
+
+  const ts = state['torso'];
+  if (!ts.img) {
+    ac.fillStyle = '#44445a';
+    ac.font = '13px Share Tech Mono';
+    ac.textAlign = 'center';
+    ac.fillText('Cargá el TORSO para ver la animación', CW/2, CH/2 - 10);
+    ac.fillStyle = '#2a2a50';
+    ac.fillText('← panel izquierdo', CW/2, CH/2 + 16);
+    ac.textAlign = 'left';
+    return;
+  }
+
+  // Interpolate from keyframes (normalized time 0..1 cycling)
+  const kfs = getKeyframes();
+  let p;
+  if (kfs.length > 1) {
+    const kfDuration = 1.0 / Math.max(animParams.speed, 0.1);
+    const tNorm = (t % kfDuration) / kfDuration;
+    p = evalKeyframes(tNorm);
+  } else {
+    p = { ...animParams };
+  }
+
+  const phase = t * p.speed * 2 * Math.PI;
+  let bob, tiltAng, armR, armL, legR, legL, headAng;
+  let scaleX = 1, scaleY = 1;
+
+  if (currentPreset === 'jump') {
+    const jumpPhase = (Math.sin(phase) + 1) / 2;
+    bob = -jumpPhase * p.bob;
+    tiltAng = Math.sin(phase * 0.5) * p.tilt;
+    armR    =  Math.sin(phase) * p.arm;
+    armL    = -Math.sin(phase) * p.arm;
+    legR    =  Math.sin(phase) * p.leg;
+    legL    = -Math.sin(phase) * p.leg;
+    headAng = Math.sin(phase * 0.5) * p.head;
+  } else if (currentPreset === 'fight') {
+    bob      = -Math.abs(Math.sin(phase)) * p.bob;
+    tiltAng  = Math.sin(phase * 2) * p.tilt;
+    armR     = Math.sin(phase) * p.arm;
+    armL     = Math.sin(phase + Math.PI * 0.6) * p.arm;
+    legR     = Math.sin(phase * 0.5) * p.leg * 0.4;
+    legL     = -Math.sin(phase * 0.5) * p.leg * 0.4;
+    headAng  = Math.sin(phase * 2) * p.head * 0.5;
+  } else if (currentPreset === 'dance') {
+    bob      = Math.sin(phase) * p.bob;
+    tiltAng  = Math.sin(phase) * p.tilt;
+    armR     = Math.sin(phase) * p.arm;
+    armL     = Math.sin(phase + Math.PI) * p.arm;
+    legR     = Math.sin(phase + Math.PI * 0.25) * p.leg;
+    legL     = Math.sin(phase - Math.PI * 0.25) * p.leg;
+    headAng  = Math.sin(phase * 2) * p.head;
+    scaleX   = 1 + Math.sin(phase * 2) * 0.05;
+    scaleY   = 1 / scaleX;
+  } else {
+    bob      = -Math.abs(Math.sin(phase)) * p.bob;
+    tiltAng  = Math.sin(phase) * p.tilt;
+    armR     =  Math.sin(phase) * p.arm;
+    armL     = -Math.sin(phase) * p.arm;
+    legR     =  Math.sin(phase) * p.leg;
+    legL     = -Math.sin(phase) * p.leg;
+    headAng  = Math.sin(phase * 0.5) * p.head;
+  }
+
+  const bobRatio = Math.abs(bob) / Math.max(p.bob, 1);
+  scaleY *= 1 + bobRatio * 0.04;
+  scaleX *= 1 / scaleY;
+
+  const torsoTargetH = CH * 0.38;
+  const tScale = Math.min((CW * 0.25) / ts.w, torsoTargetH / ts.h);
+  const tdw = ts.w * tScale * scaleX;
+  const tdh = ts.h * tScale * scaleY;
+  const tox = CW / 2 - tdw / 2;
+  const toy = (CH * 0.48) + bob - (tdh * 0.52);
+  const tpivX = ts.pivot ? tox + ts.pivot.x * tScale * scaleX : tox + tdw / 2;
+  const tpivY = ts.pivot ? toy + ts.pivot.y * tScale * scaleY : toy + tdh / 2;
+
+  // Shadow
+  const shadowY = CH * 0.82;
+  const shadowRX = tdw * 0.55 * (0.7 + bobRatio * 0.3);
+  ac.beginPath();
+  ac.ellipse(CW/2, shadowY, shadowRX, shadowRX * 0.18, 0, 0, Math.PI*2);
+  ac.fillStyle = 'rgba(0,0,0,.5)';
+  ac.fill();
+
+  function drawPart(partId, angleDeg) {
+    const sp = state[partId];
+    if (!sp.img) return;
+    const partScale = sp.scale || 1.0;
+    const pw = sp.w * tScale * scaleX * partScale;
+    const ph = sp.h * tScale * scaleY * partScale;
+    let ax, ay;
+    if (sp.attach) {
+      ax = tox + sp.attach.x * tScale * scaleX;
+      ay = toy + sp.attach.y * tScale * scaleY;
+    } else { ax = tpivX; ay = tpivY; }
+    const ppx = sp.pivot ? sp.pivot.x * tScale * scaleX * partScale : pw / 2;
+    const ppy = sp.pivot ? sp.pivot.y * tScale * scaleY * partScale : 0;
+    const imgX = ax - ppx;
+    const imgY = ay - ppy;
+    ac.save();
+    ac.translate(ax, ay);
+    ac.rotate(angleDeg * Math.PI / 180);
+    ac.translate(-ax, -ay);
+    ac.drawImage(sp.img, imgX, imgY, pw, ph);
+    ac.restore();
+  }
+
+  const angles = { leg_r: legR, leg_l: legL, arm_r: armR, arm_l: armL, head: headAng };
+  layerOrder.forEach(partId => {
+    if (partId === 'torso') {
+      ac.save();
+      if (ts.pivot) {
+        ac.translate(tpivX, tpivY);
+        ac.rotate(tiltAng * Math.PI / 180);
+        ac.translate(-tpivX, -tpivY);
+      }
+      const torsoScale = ts.scale || 1.0;
+      const tdwS = tdw * torsoScale;
+      const tdhS = tdh * torsoScale;
+      const toxS = tpivX - (ts.pivot ? ts.pivot.x * tScale * scaleX * torsoScale : tdwS/2);
+      const toyS = tpivY - (ts.pivot ? ts.pivot.y * tScale * scaleY * torsoScale : tdhS/2);
+      ac.drawImage(ts.img, toxS, toyS, tdwS, tdhS);
+      ac.restore();
+    } else {
+      drawPart(partId, angles[partId] ?? 0);
+    }
+  });
+
+  // HUD
+  const kfCount = getKeyframes().length;
+  ac.fillStyle = 'rgba(0,255,204,.6)';
+  ac.font = '10px Share Tech Mono';
+  ac.textAlign = 'center';
+  ac.fillText(`${currentPreset.toUpperCase()} · ${p.speed.toFixed(1)}hz · ${kfCount}kf`, CW/2, 18);
+  ac.textAlign = 'left';
+
+  // KF timeline indicator
+  if (kfs.length > 1) {
+    const kfDuration = 1.0 / Math.max(animParams.speed, 0.1);
+    const tNorm = (t % kfDuration) / kfDuration;
+    const tlX = 30, tlW = CW - 60, tlY = CH - 18;
+    ac.strokeStyle = 'rgba(255,255,255,.1)';
+    ac.lineWidth = 2;
+    ac.beginPath(); ac.moveTo(tlX, tlY); ac.lineTo(tlX + tlW, tlY); ac.stroke();
+    kfs.forEach(kf => {
+      const x = tlX + kf.t * tlW;
+      ac.fillStyle = '#ffcc00';
+      ac.fillRect(x-2, tlY-5, 4, 10);
+    });
+    const playX = tlX + tNorm * tlW;
+    ac.fillStyle = 'rgba(0,255,204,.9)';
+    ac.beginPath(); ac.arc(playX, tlY, 5, 0, Math.PI*2); ac.fill();
+  }
+}
+
+// ════════════════════════════════════════════════
+// EDITOR CANVAS DRAW
+// ════════════════════════════════════════════════
+function redraw() {
+  ctx.clearRect(0, 0, CW, CH);
+  ctx.fillStyle = '#0a0a14';
+  ctx.fillRect(0, 0, CW, CH);
+  ctx.strokeStyle = '#1a1a28';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < CW; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,CH); ctx.stroke(); }
+  for (let y = 0; y < CH; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(CW,y); ctx.stroke(); }
+  drawPartEditor();
+}
+
+function drawPartEditor() {
+  const p = PARTS.find(x => x.id === activePart);
+  const s = state[activePart];
+  if (!s.img) {
+    ctx.fillStyle = '#252535';
+    ctx.font = '13px Share Tech Mono';
+    ctx.textAlign = 'center';
+    ctx.fillText('Cargá un PNG para esta parte', CW/2, CH/2 - 10);
+    ctx.font = '11px Share Tech Mono';
+    ctx.fillStyle = '#303050';
+    ctx.fillText(`${p.label}: ${p.pivotHint}`, CW/2, CH/2 + 16);
+    ctx.textAlign = 'left';
+    return;
+  }
+
+  const scale = Math.min((CW - 80) / s.w, (CH - 80) / s.h, 1);
+  const dw = s.w * scale, dh = s.h * scale;
+  const ox = (CW - dw) / 2, oy = (CH - dh) / 2;
+  s._scale = scale; s._ox = ox; s._oy = oy;
+
+  if (mode === 'attach' && activePart !== 'torso') {
+    const ts = state['torso'];
+    if (ts.img) {
+      const tscale = Math.min((CW-80)/ts.w, (CH-80)/ts.h, 1);
+      const tdw = ts.w*tscale, tdh = ts.h*tscale;
+      const tox = (CW-tdw)/2, toy = (CH-tdh)/2;
+      ts._scale = tscale; ts._ox = tox; ts._oy = toy;
+      ctx.globalAlpha = .88;
+      ctx.drawImage(ts.img, tox, toy, tdw, tdh);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#5599ff44';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(tox, toy, tdw, tdh);
+      ctx.fillStyle = '#5599ff';
+      ctx.font = '600 9px Share Tech Mono';
+      ctx.fillText('TORSO — clic para attach', tox+4, toy-5);
+      if (ts.pivot) drawMarker(tox+ts.pivot.x*tscale, toy+ts.pivot.y*tscale, '#5599ff', 'PIVOT', false);
+      PARTS.forEach(pt => {
+        if (pt.id!=='torso' && pt.id!==activePart && state[pt.id].attach) {
+          const st = state[pt.id];
+          drawMarker(tox+st.attach.x*tscale, toy+st.attach.y*tscale, pt.color, pt.label, false);
+        }
+      });
+      const sa = state[activePart];
+      if (sa.attach) drawMarker(tox+sa.attach.x*tscale, toy+sa.attach.y*tscale, p.color, p.label+' ✓', true);
+    } else {
+      ctx.fillStyle = '#ff4d6d';
+      ctx.font = '12px Share Tech Mono';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚠ Primero cargá el TORSO', CW/2, 40);
+      ctx.textAlign = 'left';
+    }
+    return;
+  }
+
+  ctx.drawImage(s.img, ox, oy, dw, dh);
+  ctx.strokeStyle = p.color+'44';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(ox, oy, dw, dh);
+  if (s.pivot) drawMarker(ox+s.pivot.x*scale, oy+s.pivot.y*scale, p.color, 'PIVOT', true);
+  if (activePart === 'torso') {
+    PARTS.forEach(pt => {
+      if (pt.id==='torso') return;
+      const st = state[pt.id];
+      if (st.attach) drawMarker(ox+st.attach.x*scale, oy+st.attach.y*scale, pt.color, pt.label, false);
+    });
+  }
+}
+
+function drawMarker(px, py, color, label, isActive) {
+  const r = isActive ? 7 : 5;
+  ctx.beginPath(); ctx.arc(px, py, r+6, 0, Math.PI*2);
+  ctx.fillStyle = color+'22'; ctx.fill();
+  ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI*2);
+  ctx.strokeStyle = color; ctx.lineWidth = isActive ? 2.5 : 1.5;
+  ctx.stroke();
+  ctx.fillStyle = color+(isActive ? 'cc' : '66');
+  ctx.fill();
+  const cs = isActive ? 12 : 8;
+  ctx.strokeStyle = color; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(px-cs,py); ctx.lineTo(px+cs,py);
+  ctx.moveTo(px,py-cs); ctx.lineTo(px,py+cs);
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.font = `${isActive?'600':'400'} ${isActive?11:9}px Share Tech Mono`;
+  ctx.fillText(label, px+r+5, py+4);
+}
+
+// ════════════════════════════════════════════════
+// CANVAS CLICKS
+// ════════════════════════════════════════════════
+canvas.addEventListener('click', e => {
+  if (mode === 'preview') return;
+  const rect = canvas.getBoundingClientRect();
+  const cx = (e.clientX - rect.left) * (CW / rect.width);
+  const cy = (e.clientY - rect.top)  * (CH / rect.height);
+
+  if (mode === 'pivot') {
+    const s = state[activePart];
+    if (!s.img) { toast('⚠ Primero cargá el PNG de esta parte'); return; }
+    const ix = Math.round((cx - s._ox) / s._scale);
+    const iy = Math.round((cy - s._oy) / s._scale);
+    if (ix < 0 || iy < 0 || ix > s.w || iy > s.h) { toast('Clic fuera de la imagen'); return; }
+    s.pivot = { x: ix, y: iy };
+    toast(`Pivot ${activePart.toUpperCase()} → (${ix}, ${iy})`);
+    buildPartsList(); buildSkeleton(); updateDetail(); updateStatus(); updateCode(); redraw();
+    const next = PARTS.find(p => p.id !== activePart && state[p.id].img && !state[p.id].pivot);
+    if (next) setTimeout(() => selectPart(next.id), 350);
+  } else if (mode === 'attach') {
+    if (activePart === 'torso') { toast('El torso es raíz — no necesita attach'); return; }
+    const ts = state['torso'];
+    if (!ts.img) { toast('⚠ Primero cargá el TORSO'); return; }
+    const ix = Math.round((cx - ts._ox) / ts._scale);
+    const iy = Math.round((cy - ts._oy) / ts._scale);
+    if (ix < 0 || iy < 0 || ix > ts.w || iy > ts.h) { toast('Clic fuera del torso'); return; }
+    state[activePart].attach = { x: ix, y: iy };
+    toast(`Attach ${activePart.toUpperCase()} → (${ix}, ${iy})`);
+    buildPartsList(); buildSkeleton(); updateDetail(); updateStatus(); updateCode(); redraw();
+    const next = PARTS.find(p => p.id!=='torso' && p.id!==activePart && state[p.id].img && !state[p.id].attach);
+    if (next) setTimeout(() => selectPart(next.id), 350);
+  }
+});
+
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const cx = Math.round((e.clientX - rect.left) * (CW / rect.width));
+  const cy = Math.round((e.clientY - rect.top)  * (CH / rect.height));
+  document.getElementById('st-cursor').textContent = `${cx}, ${cy}`;
+});
+
+// ════════════════════════════════════════════════
+// UI UPDATES
+// ════════════════════════════════════════════════
+function updateDetail() {
+  const p = PARTS.find(x => x.id === activePart);
+  const s = state[activePart];
+  document.getElementById('active-name').textContent = p?.label || '—';
+  document.getElementById('active-name').style.color = p?.color || 'var(--acc)';
+  document.getElementById('v-pw').textContent = s.img ? s.w : '—';
+  document.getElementById('v-ph').textContent = s.img ? s.h : '—';
+  document.getElementById('v-px').textContent = s.pivot  ? s.pivot.x  : '—';
+  document.getElementById('v-py').textContent = s.pivot  ? s.pivot.y  : '—';
+  document.getElementById('v-ax').textContent = s.attach ? s.attach.x : (PARTS.find(p=>p.id===activePart)?.parent===null ? 'raíz' : '—');
+  document.getElementById('v-ay').textContent = s.attach ? s.attach.y : (PARTS.find(p=>p.id===activePart)?.parent===null ? 'raíz' : '—');
+}
+
+function updateStatus() {
+  const loaded  = PARTS.filter(p => state[p.id].img).length;
+  const pivots  = PARTS.filter(p => state[p.id].pivot).length;
+  const attach  = PARTS.filter(p => p.parent !== null && state[p.id].attach).length;
+  document.getElementById('st-parts').textContent   = `${loaded}/6 partes`;
+  document.getElementById('st-pivots').textContent  = `${pivots}/6 pivots`;
+  document.getElementById('st-attach').textContent  = `${attach}/5 attach`;
+  document.getElementById('dot-parts').className    = 'sb-dot' + (loaded===6?' ok':loaded>0?' warn':'');
+  document.getElementById('dot-pivots').className   = 'sb-dot' + (pivots===6?' ok':pivots>0?' warn':'');
+  document.getElementById('dot-attach').className   = 'sb-dot' + (attach===5?' ok':attach>0?' warn':'');
+  document.getElementById('export-btn').disabled    = !(loaded > 0 && pivots > 0);
+}
+
+function sp(key, input, fmt, div=1) {
+  animParams[key] = parseFloat(input.value) / div;
+  document.getElementById('l-'+key).textContent = fmt(input.value);
+  updateCode();
+}
+
+// ════════════════════════════════════════════════
+// CODE PREVIEW
+// ════════════════════════════════════════════════
+function updateCode() {
+  const pre = document.getElementById('code-pre');
+  const ready = PARTS.filter(p => state[p.id].img && state[p.id].pivot);
+  if (!ready.length) {
+    pre.innerHTML = '<span class="cm"># Cargá las partes para generar la config</span>';
+    return;
+  }
+  let L = [];
+  L.push('<span class="cm"># ── RIG generado por Nano Rig Editor v6 ──</span>');
+  L.push('<span class="kw">RIG</span> = {');
+  ready.forEach(p => {
+    const s  = state[p.id];
+    const pv = s.pivot  ? `(${s.pivot.x}, ${s.pivot.y})` : 'None';
+    const at = s.attach ? `(${s.attach.x}, ${s.attach.y})` : 'None';
+    const sc = (s.scale && s.scale !== 1.0) ? s.scale.toFixed(2) : '1.0';
+    L.push(`  <span class="st">"${p.id}"</span>: {`);
+    L.push(`    <span class="st">"file"</span>:   <span class="st">"${p.id}.png"</span>,`);
+    L.push(`    <span class="st">"pivot"</span>:  <span class="nm">${pv}</span>,`);
+    if (p.parent !== null) {
+      L.push(`    <span class="st">"attach"</span>: <span class="nm">${at}</span>,`);
+      L.push(`    <span class="st">"parent"</span>: <span class="st">"${p.parent}"</span>,`);
+    }
+    if (parseFloat(sc) !== 1.0)
+      L.push(`    <span class="st">"scale"</span>:  <span class="nm">${sc}</span>,`);
+    L.push(`  },`);
+  });
+  L.push('}', '');
+  L.push(`<span class="kw">LAYER_ORDER_R</span> = <span class="nm">${JSON.stringify(layerOrder)}</span>`);
+  L.push('');
+  L.push('<span class="kw">ANIM</span> = {');
+  L.push(`  <span class="st">"bob_px"</span>:    <span class="nm">${animParams.bob}</span>,`);
+  L.push(`  <span class="st">"step_hz"</span>:   <span class="nm">${animParams.speed}</span>,`);
+  L.push(`  <span class="st">"body_tilt"</span>: <span class="nm">${animParams.tilt}</span>,`);
+  L.push(`  <span class="st">"arm_swing"</span>: <span class="nm">${animParams.arm}</span>,`);
+  L.push(`  <span class="st">"leg_swing"</span>: <span class="nm">${animParams.leg}</span>,`);
+  L.push(`  <span class="st">"head_nod"</span>:  <span class="nm">${animParams.head}</span>,`);
+  L.push('}');
+  const kfs = getKeyframes();
+  if (kfs.length > 0) {
+    L.push('');
+    L.push(`<span class="cm"># Keyframes activos (${currentPreset})</span>`);
+    L.push(`<span class="kw">KEYFRAMES</span> = <span class="nm">${JSON.stringify(kfs, null, 2).replace(/\n/g, '\n')}</span>`);
+  }
+  pre.innerHTML = L.join('\n');
+}
+
+// ════════════════════════════════════════════════
+// EXPORT CONFIG PY
+// ════════════════════════════════════════════════
+function exportConfig() {
+  const ready = PARTS.filter(p => state[p.id].img && state[p.id].pivot);
+  if (!ready.length) return;
+  let lines = [
+    '# ─────────────────────────────────────────────',
+    '# Nano Rig v6 — generado por Nano Rig Editor',
+    '# ─────────────────────────────────────────────', '',
+    'RIG = {',
+  ];
+  ready.forEach(p => {
+    const s = state[p.id];
+    const sc = s.scale && s.scale !== 1.0 ? s.scale.toFixed(2) : null;
+    lines.push(`    "${p.id}": {`);
+    lines.push(`        "file":   "${p.id}.png",`);
+    lines.push(`        "pivot":  (${s.pivot.x}, ${s.pivot.y}),`);
+    if (p.parent !== null) {
+      const at = s.attach ? `(${s.attach.x}, ${s.attach.y})` : 'None  # sin marcar';
+      lines.push(`        "attach": ${at},`);
+      lines.push(`        "parent": "${p.parent}",`);
+    }
+    if (sc) lines.push(`        "scale":  ${sc},`);
+    lines.push(`    },`);
+  });
+  lines.push('}', '');
+  lines.push(`LAYER_ORDER_R = ${JSON.stringify(layerOrder)}`);
+  const mirrorMap = { leg_r:'leg_l', leg_l:'leg_r', arm_r:'arm_l', arm_l:'arm_r', torso:'torso', head:'head' };
+  const layerL = layerOrder.map(id => mirrorMap[id] || id);
+  lines.push(`LAYER_ORDER_L = ${JSON.stringify(layerL)}`);
+  lines.push('');
+  lines.push('ANIM = {');
+  lines.push(`    "bob_px":    ${animParams.bob},`);
+  lines.push(`    "step_hz":   ${animParams.speed},`);
+  lines.push(`    "body_tilt": ${animParams.tilt},`);
+  lines.push(`    "arm_swing": ${animParams.arm},`);
+  lines.push(`    "leg_swing": ${animParams.leg},`);
+  lines.push(`    "head_nod":  ${animParams.head},`);
+  lines.push('}');
+  const kfs = getKeyframes();
+  if (kfs.length > 1) {
+    lines.push('');
+    lines.push(`# Keyframes de animación (${currentPreset})`);
+    lines.push(`KEYFRAMES = ${JSON.stringify(kfs, null, 4)}`);
+  }
+
+  const text = lines.join('\n');
+  navigator.clipboard.writeText(text).then(() => {
+    toast(`✓ Config copiada al clipboard (${ready.length} partes)`);
+  }).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy');
+    document.body.removeChild(ta);
+    toast('✓ Config copiada (fallback)');
+  });
+}
+
+// ════════════════════════════════════════════════
+// TOAST
+// ════════════════════════════════════════════════
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════
+buildPartsList();
+buildSkeleton();
+buildLayerList();
+buildKFList();
+updateDetail();
+updateStatus();
+updateCode();
+updateHint();
+redraw();
+</script>
+</body>
+</html>
