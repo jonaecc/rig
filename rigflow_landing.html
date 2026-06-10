@@ -3,6 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="
+  default-src   'self';
+  script-src    'self' 'unsafe-inline';
+  style-src     'self' 'unsafe-inline' https://fonts.googleapis.com;
+  font-src      https://fonts.gstatic.com;
+  img-src       'self' blob: data:;
+  connect-src   'none';
+  object-src    'none';
+  base-uri      'self';
+  form-action   'self';
+">
+<meta http-equiv="X-Frame-Options" content="DENY">
 <title>RigFlow — Animación 2D esquelética en tu navegador</title>
 </head>
 <body>
@@ -488,5 +500,18 @@
 
 </div>
 </div>
+<script>
+// Anti-clickjacking: si la página está dentro de un iframe, redirigir
+if (window.top !== window.self) {
+  try {
+    // Verificar que podemos acceder a top.location (falla en sandboxes cross-origin)
+    const topHref = window.top.location.href;
+    document.body.innerHTML = '';
+    window.top.location = window.self.location;
+  } catch(e) {
+    // Sandbox cross-origin (ej: preview de editor) — no hacer nada
+  }
+}
+</script>
 </body>
 </html>

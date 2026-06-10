@@ -3,12 +3,29 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="
+  default-src   'self';
+  script-src    'self' 'unsafe-inline' https://cdn.jsdelivr.net;
+  style-src     'self' 'unsafe-inline' https://fonts.googleapis.com;
+  font-src      https://fonts.gstatic.com;
+  img-src       'self' blob: data:;
+  media-src     blob:;
+  connect-src   https://cdn.jsdelivr.net;
+  object-src    'none';
+  base-uri      'self';
+  form-action   'self';
+">
+<meta http-equiv="X-Frame-Options" content="DENY">
 <title>RigFlow — Scene Editor</title>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Instrument+Sans:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5/build/mp4-muxer.min.js"
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.min.js"
+  integrity="sha384-/SrqGyKWdHdA1DvCUrcHH6+JyRYd598F7gKkkifPOwnNV82MrPDwG7RyV3AlJIRh"
+  crossorigin="anonymous"
   onerror="console.warn('mp4-muxer CDN failed — MP4 export unavailable, PNG ZIP fallback will be used')">
 </script>
-<script src="https://cdn.jsdelivr.net/npm/jszip@3/dist/jszip.min.js"
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"
+  integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG"
+  crossorigin="anonymous"
   onerror="console.warn('JSZip CDN failed — ZIP export unavailable')">
 </script>
 <style>
@@ -118,7 +135,10 @@ body {
 .time-display {
   font-size: .72rem; font-weight: 600; color: var(--acc); letter-spacing: 1px;
   border: 1px solid rgba(255,120,50,.25); padding: 5px 12px; border-radius: 2px;
-  background: rgba(255,120,50,.07); min-width: 80px; text-align: center;
+  background: rgba(255,120,50,.07);
+  width: 102px; flex-shrink: 0; text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
 }
 
 /* ── MAIN AREA ── */
@@ -1067,14 +1087,52 @@ function updateTrackCanvas() {
 // ═══════════════════════════════════════════════════════════
 // IMPORT CHARACTERS
 // ═══════════════════════════════════════════════════════════
+// ── Validación centralizada de archivos ─────────────────────
+// Retorna null si el archivo es válido, o un string de error.
+// Valida tamaño y, para imágenes, los magic bytes reales.
+async function validateFile(file, type) {
+  const LIMITS = { json: 5, image: 10, video: 200, audio: 50 }; // MB
+  const limitMB = LIMITS[type] ?? 10;
+  if (file.size > limitMB * 1024 * 1024)
+    return `"${file.name}" supera el límite de ${limitMB} MB`;
+
+  if (type === 'image') {
+    const buf   = await file.slice(0, 12).arrayBuffer();
+    const b     = new Uint8Array(buf);
+    const isPNG = b[0]===0x89 && b[1]===0x50 && b[2]===0x4E && b[3]===0x47;
+    const isJPG = b[0]===0xFF && b[1]===0xD8;
+    const isGIF = b[0]===0x47 && b[1]===0x49 && b[2]===0x46;
+    const isWEBP= b[0]===0x52 && b[1]===0x49 && b[2]===0x46 && b[3]===0x46
+               && b[8]===0x57 && b[9]===0x45 && b[10]===0x42 && b[11]===0x50;
+    if (!isPNG && !isJPG && !isGIF && !isWEBP)
+      return `"${file.name}" no es una imagen válida (PNG, JPG, GIF o WEBP)`;
+  }
+
+  if (type === 'video') {
+    const buf  = await file.slice(0, 12).arrayBuffer();
+    const b    = new Uint8Array(buf);
+    const isMp4  = b[4]===0x66&&b[5]===0x74&&b[6]===0x79&&b[7]===0x70;
+    const isWebm = b[0]===0x1A&&b[1]===0x45&&b[2]===0xDF&&b[3]===0xA3;
+    const isOgg  = b[0]===0x4F&&b[1]===0x67&&b[2]===0x67&&b[3]===0x53;
+    if (!isMp4 && !isWebm && !isOgg)
+      return `"${file.name}" no es un video válido (MP4, WEBM u OGG)`;
+  }
+
+  return null; // válido
+}
+// ─────────────────────────────────────────────────────────────
+
+// ═══════════════════════════════════════════════════════════
 function importCharFiles(input) {
   const files = [...input.files];
   let loaded = 0;
-  files.forEach(file => {
+  files.forEach(async file => {
+    const err = await validateFile(file, 'json');
+    if (err) { toast('⚠ ' + err); return; }
     const reader = new FileReader();
     reader.onload = e => {
       try {
-        const data = JSON.parse(e.target.result);
+        const data = safeParse(e.target.result);
         // Accept 'nano_rig_character' format OR legacy nanorig-v6 files (no format field)
         const isValid = data.format === 'nano_rig_character'
                      || (data.version && data.version.startsWith('nanorig-'))
@@ -3806,11 +3864,18 @@ function closeBlockPopup() {
 // ═══════════════════════════════════════════════════════════
 function rebuildCharList() {
   const el = document.getElementById('char-list');
-  el.innerHTML = '';
   document.getElementById('char-count').textContent = characters.length;
+
+  // Preservar la sección de biblioteca antes de limpiar
+  const libSection = document.getElementById('char-library-section');
+  if (libSection) libSection.remove();
+
+  el.innerHTML = '';
 
   if (characters.length === 0) {
     el.innerHTML = '<div class="empty-hint" id="empty-hint">Importá un personaje<br>desde Nano Rig<br><span style="color:var(--acc);font-size:.6rem">⊕ PERSONAJE</span></div>';
+    // Restaurar biblioteca aunque no haya personajes en escena
+    if (libSection) el.appendChild(libSection);
     return;
   }
 
@@ -3845,6 +3910,9 @@ function rebuildCharList() {
     // Rebuild tl labels too
     el.appendChild(item);
   });
+
+  // Restaurar la sección de biblioteca al final de la lista
+  if (libSection) el.appendChild(libSection);
 
   rebuildTlLabels();
 }
@@ -4653,7 +4721,9 @@ function clearBlockScale() {
 
 function importMediaImages(input) {
   const files = [...input.files];
-  files.forEach(file => {
+  files.forEach(async file => {
+    const err = await validateFile(file, 'image');
+    if (err) { toast('⚠ ' + err); return; }
     const reader = new FileReader();
     reader.onload = e => {
       const src = e.target.result;
@@ -5189,8 +5259,10 @@ function setSelectedCharScale(v) {
 // ═══════════════════════════════════════════════════════════
 // BACKGROUND (imagen y video)
 // ═══════════════════════════════════════════════════════════
-function loadBackground(input) {
+async function loadBackground(input) {
   const file = input.files[0]; if (!file) return;
+  const err = await validateFile(file, 'image');
+  if (err) { toast('⚠ ' + err); input.value = ''; return; }
   const reader = new FileReader();
   reader.onload = e => {
     bgSrc = e.target.result;
@@ -5205,8 +5277,10 @@ function loadBackground(input) {
   input.value = '';
 }
 
-function loadBackgroundVideo(input) {
+async function loadBackgroundVideo(input) {
   const file = input.files[0]; if (!file) return;
+  const err = await validateFile(file, 'video');
+  if (err) { toast('⚠ ' + err); input.value = ''; return; }
   bgVideoFile = file;
   const url = URL.createObjectURL(file);
   const vid = document.createElement('video');
@@ -6308,13 +6382,23 @@ document.addEventListener('DOMContentLoaded', () => {
   const _openJSON = sessionStorage.getItem('mf_open_scene');
   if (_openJSON) {
     sessionStorage.removeItem('mf_open_scene');
-    if (sceneData.name) window._sceneCurrentName = sceneData.name;
     try {
-      const data = JSON.parse(_openJSON);
-      if (typeof loadSceneData === 'function') {
-        loadSceneData(data);
-        if (data._localId) _sceneLocalId = data._localId;
-        toast('✓ Escena abierta desde biblioteca');
+      const _parsed = JSON.parse(_openJSON);
+      // Validar estructura mínima antes de usar
+      if (
+        typeof _parsed !== 'object' || _parsed === null ||
+        typeof _parsed.name !== 'string' ||
+        typeof _parsed.characters !== 'object' || _parsed.characters === null
+      ) {
+        console.warn('[MF] open scene from session: estructura inválida, descartando');
+      } else {
+        const data = _parsed;
+        if (data.name) window._sceneCurrentName = data.name;
+        if (typeof loadSceneData === 'function') {
+          loadSceneData(data);
+          if (data._localId) _sceneLocalId = data._localId;
+          toast('✓ Escena abierta desde biblioteca');
+        }
       }
     } catch(e) { console.warn('[MF] open scene from session:', e); }
   } else {
@@ -6354,10 +6438,22 @@ document.addEventListener('DOMContentLoaded', () => {
           'transition:border-color .15s,color .15s;',
         ].join('');
 
-        btn.innerHTML = `
-          <span style="font-size:.75rem;opacity:.5">⊕</span>
-          <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${meta.name}</span>
-          <span style="color:var(--muted2);font-size:.52rem;flex-shrink:0">${meta.partCount}p · ${meta.animCount}a</span>`;
+        // Usar textContent para los datos de usuario — evita XSS
+        const iconSpan = document.createElement('span');
+        iconSpan.style.cssText = 'font-size:.75rem;opacity:.5';
+        iconSpan.textContent = '⊕';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+        nameSpan.textContent = meta.name;
+
+        const metaSpan = document.createElement('span');
+        metaSpan.style.cssText = 'color:var(--muted2);font-size:.52rem;flex-shrink:0';
+        metaSpan.textContent = `${meta.partCount}p · ${meta.animCount}a`;
+
+        btn.appendChild(iconSpan);
+        btn.appendChild(nameSpan);
+        btn.appendChild(metaSpan);
 
         btn.title = `Añadir "${meta.name}" a la escena`;
         btn.addEventListener('mouseenter', () => {
@@ -6498,5 +6594,18 @@ document.addEventListener('DOMContentLoaded', () => {
   </div>
 </div>
 
+<script>
+// Anti-clickjacking: si la página está dentro de un iframe, redirigir
+if (window.top !== window.self) {
+  try {
+    // Verificar que podemos acceder a top.location (falla en sandboxes cross-origin)
+    const topHref = window.top.location.href;
+    document.body.innerHTML = '';
+    window.top.location = window.self.location;
+  } catch(e) {
+    // Sandbox cross-origin (ej: preview de editor) — no hacer nada
+  }
+}
+</script>
 </body>
 </html>

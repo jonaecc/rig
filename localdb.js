@@ -55,6 +55,52 @@ const LocalDB = (() => {
     });
   }
 
+  // ── Control de cuota de almacenamiento ──────────────────────────
+  // Verifica el uso del storage antes de cada escritura.
+  // Nivel WARNING (>80%): avisa pero permite guardar.
+  // Nivel CRITICAL (>95%): avisa con mayor urgencia.
+  // Si la API no está disponible (Firefox privado, etc.) no hace nada.
+  let _lastQuotaWarn = 0; // timestamp del último aviso — evita spam
+
+  async function _checkQuota() {
+    if (!navigator.storage?.estimate) return;
+    try {
+      const { usage, quota } = await navigator.storage.estimate();
+      if (!quota) return;
+      const pct     = usage / quota;
+      const usedMB  = (usage  / 1024 / 1024).toFixed(1);
+      const quotaMB = (quota  / 1024 / 1024).toFixed(0);
+      const now     = Date.now();
+
+      // No repetir el aviso más de una vez por minuto
+      if (now - _lastQuotaWarn < 60_000) return;
+
+      if (pct >= 0.95) {
+        _lastQuotaWarn = now;
+        console.warn(`[LocalDB] Almacenamiento crítico: ${usedMB} MB / ${quotaMB} MB (${Math.round(pct*100)}%)`);
+        // Intentar notificar a la UI si el dashboard o editores están abiertos
+        if (typeof window !== 'undefined') {
+          const msg = `⚠ Almacenamiento al ${Math.round(pct*100)}% (${usedMB}/${quotaMB} MB) — exportá y eliminá proyectos para liberar espacio`;
+          // Usar el toast del editor si está disponible, si no, console.warn
+          if      (typeof toast   === 'function') toast(msg);
+          else if (typeof UI?.toast === 'function') UI.toast(msg);
+          else console.warn('[LocalDB]', msg);
+        }
+      } else if (pct >= 0.80) {
+        _lastQuotaWarn = now;
+        console.info(`[LocalDB] Almacenamiento al ${Math.round(pct*100)}%: ${usedMB} MB / ${quotaMB} MB`);
+        if (typeof window !== 'undefined') {
+          const msg = `Almacenamiento al ${Math.round(pct*100)}% — considerá exportar proyectos viejos`;
+          if      (typeof toast     === 'function') toast(msg);
+          else if (typeof UI?.toast === 'function') UI.toast(msg);
+        }
+      }
+    } catch(e) {
+      // La API puede fallar en algunos contextos — ignorar silenciosamente
+    }
+  }
+  // ─────────────────────────────────────────────────────────────────
+
   // ── Helper: ejecutar transacción ──────────────────────────────
   function _tx(store, mode, fn) {
     return _open().then(db => new Promise((resolve, reject) => {
@@ -84,6 +130,7 @@ const LocalDB = (() => {
   // Guarda o actualiza un personaje. Si data.id existe → actualiza.
   // Retorna el id asignado.
   function saveCharacter(data) {
+    _checkQuota(); // verificar cuota antes de escribir
     const now  = new Date().toISOString();
     const name = data.name || _extractCharName(data) || 'Personaje sin nombre';
 
@@ -144,6 +191,7 @@ const LocalDB = (() => {
   // ════════════════════════════════════════════════════════════
 
   function saveScene(data) {
+    _checkQuota(); // verificar cuota antes de escribir
     const now  = new Date().toISOString();
     const name = data.name || data.saved || 'Escena sin título';
 
@@ -202,6 +250,7 @@ const LocalDB = (() => {
   // ════════════════════════════════════════════════════════════
 
   function setAutosave(type, data) {
+    _checkQuota(); // verificar cuota antes de escribir
     return _tx('autosave', 'readwrite', s => s.put({
       type,
       savedAt: new Date().toISOString(),
@@ -247,5 +296,6 @@ const LocalDB = (() => {
     saveScene,     listScenes,     loadScene,     deleteScene,
     setAutosave,   getAutosave,    clearAutosave,
     getStats,
+    checkQuota: _checkQuota,
   };
 })();

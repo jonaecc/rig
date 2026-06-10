@@ -3,7 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RigFlow — Panel</title>
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src   'self';
+    script-src    'self' 'unsafe-inline';
+    style-src     'self' 'unsafe-inline' https://fonts.googleapis.com;
+    font-src      https://fonts.gstatic.com;
+    img-src       'self' blob: data:;
+    connect-src   'none';
+    object-src    'none';
+    base-uri      'self';
+    form-action   'self';
+  ">
+  <meta http-equiv="X-Frame-Options" content="DENY">
+<title>RigFlow — Panel</title>
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Instrument+Sans:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -655,6 +667,13 @@ function fmtDuration(s) {
 }
 function $el(id) { return document.getElementById(id); }
 
+// Escapa HTML para evitar XSS al interpolar datos de usuario en innerHTML
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = String(str ?? '');
+  return d.innerHTML;
+}
+
 // ── Stats ─────────────────────────────────────────────────────────
 async function loadStats() {
   try {
@@ -691,7 +710,7 @@ async function loadScenes() {
           <svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,120,50,.4)" stroke-width="1.5" width="20" height="20"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/></svg>
         </div>
         <div class="scene-info">
-          <div class="scene-name">${s.name}</div>
+          <div class="scene-name">${esc(s.name)}</div>
           <div class="scene-meta-row">
             <span>${fmtDuration(s.duration)}</span>
             <span>${s.charCount} personaje${s.charCount !== 1 ? 's' : ''}</span>
@@ -734,7 +753,7 @@ async function loadChars() {
           <svg viewBox="0 0 24 24" fill="none" stroke="rgba(200,255,0,.45)" stroke-width="1.5" width="20" height="20"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0"/></svg>
         </div>
         <div class="scene-info">
-          <div class="scene-name">${c.name}</div>
+          <div class="scene-name">${esc(c.name)}</div>
           <div class="scene-meta-row">
             <span>${c.partCount} partes</span>
             <span>${c.animCount} animaciones</span>
@@ -826,13 +845,33 @@ function initNewsletter() {
     const btn     = $el('newsletter-btn');
     const msg     = $el('newsletter-msg');
     const email   = emailEl?.value?.trim();
-    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+
+    // Validar formato y longitud máxima RFC 5321
+    const emailValid = email
+      && email.length <= 254
+      && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
+    if (!emailValid) {
       msg.textContent = 'Ingresá un email válido'; msg.style.color = '#fb7185'; return;
     }
+
     btn.disabled = true; btn.textContent = '...'; msg.textContent = '';
     try {
-      const subs = JSON.parse(localStorage.getItem('mf_newsletter') || '[]');
-      if (!subs.includes(email)) { subs.push(email); localStorage.setItem('mf_newsletter', JSON.stringify(subs)); }
+      // Leer y sanear el array — ignorar entradas que no sean strings válidos
+      let raw;
+      try { raw = JSON.parse(localStorage.getItem('mf_newsletter') || '[]'); } catch { raw = []; }
+      const subs = Array.isArray(raw)
+        ? raw.filter(s => typeof s === 'string' && s.length <= 254).slice(0, 999)
+        : [];
+
+      if (!subs.includes(email)) {
+        if (subs.length >= 1000) {
+          // Cuota de seguridad — no debería ocurrir en uso normal
+          console.warn('[MF] newsletter: límite de almacenamiento local alcanzado');
+        } else {
+          subs.push(email);
+          localStorage.setItem('mf_newsletter', JSON.stringify(subs));
+        }
+      }
       emailEl.value = '';
       msg.textContent = '✓ ¡Gracias! Te avisaremos cuando haya novedades.';
       msg.style.color = '#ff7832';
@@ -862,5 +901,18 @@ loadChars();
     <div style="font-family:'JetBrains Mono',monospace;font-size:.75rem;letter-spacing:2px;color:#ff7832">SOLTÁ PARA IMPORTAR</div>
     <div style="font-family:'Instrument Sans',sans-serif;font-size:.8rem;color:rgba(232,230,224,.4)">.rfchar · .rfscene · .json</div>
   </div>
+<script>
+// Anti-clickjacking: si la página está dentro de un iframe, redirigir
+if (window.top !== window.self) {
+  try {
+    // Verificar que podemos acceder a top.location (falla en sandboxes cross-origin)
+    const topHref = window.top.location.href;
+    document.body.innerHTML = '';
+    window.top.location = window.self.location;
+  } catch(e) {
+    // Sandbox cross-origin (ej: preview de editor) — no hacer nada
+  }
+}
+</script>
 </body>
 </html>

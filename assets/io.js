@@ -1,6 +1,21 @@
 // RigFlow — io.js
 // CustomAnim · CharIO · AnimIO
 
+// ── Protección contra prototype pollution ────────────────────────
+// Usar en lugar de JSON.parse() directo para cualquier dato externo
+// (archivos importados, sessionStorage, etc.)
+// Elimina las claves __proto__, constructor y prototype en todos
+// los niveles del objeto antes de retornarlo.
+function safeParse(jsonStr) {
+  const BLOCKED = new Set(['__proto__', 'constructor', 'prototype']);
+  const obj = JSON.parse(jsonStr);
+  return JSON.parse(JSON.stringify(obj, (key, val) => {
+    if (BLOCKED.has(key)) return undefined;
+    return val;
+  }));
+}
+// ─────────────────────────────────────────────────────────────────
+
 // ════════════════════════════════════════════════════════════════
 // MODULE: CustomAnim
 // Creador de animaciones custom (Custom Animation Creator)
@@ -243,7 +258,7 @@ const CharIO = (() => {
     const txt = document.getElementById('import-char-json').value.trim();
     if (!txt) { UI.toast('⚠ Pegá el JSON primero'); return; }
     let data;
-    try { data = JSON.parse(txt); } catch(err) { UI.toast('⚠ JSON inválido: '+err.message); return; }
+    try { data = safeParse(txt); } catch(err) { UI.toast('⚠ JSON inválido: '+err.message); return; }
     if (!data.parts) { UI.toast('⚠ JSON sin campo "parts"'); return; }
     let loaded=0, pending=Object.keys(data.parts).length;
     Object.entries(data.parts).forEach(([partId, pd]) => {
@@ -349,7 +364,7 @@ const AnimIO = (() => {
   function importFromJSON() {
     const txt=document.getElementById('import-anim-json').value.trim();
     if(!txt){UI.toast('⚠ Pegá el JSON primero');return;}
-    let data; try{data=JSON.parse(txt);}catch(err){UI.toast('⚠ JSON inválido: '+err.message);return;}
+    let data; try{data=safeParse(txt);}catch(err){UI.toast('⚠ JSON inválido: '+err.message);return;}
     let importedCount=0, firstPreset=null;
     const store = KeyframeSystem.getStore();
 

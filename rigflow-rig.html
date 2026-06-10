@@ -2,6 +2,19 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="
+  default-src   'self';
+  script-src    'self' 'unsafe-inline';
+  style-src     'self' 'unsafe-inline' https://fonts.googleapis.com;
+  font-src      https://fonts.gstatic.com;
+  img-src       'self' blob: data:;
+  connect-src   'none';
+  object-src    'none';
+  base-uri      'self';
+  form-action   'self';
+">
+<meta http-equiv="X-Frame-Options" content="DENY">
 <title>RigFlow — Character Rig v4</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -5067,8 +5080,10 @@ const CharIO = (() => {
     UI.openModal('modal-import-char');
   }
 
-  function importFromFile(e) {
+  async function importFromFile(e) {
     const file = e.target.files[0]; if (!file) return;
+    const err = await validateFile(file, 'json');
+    if (err) { UI.toast('⚠ ' + err); e.target.value=''; return; }
     const reader = new FileReader();
     reader.onload = ev => { document.getElementById('import-char-json').value = ev.target.result; UI.toast('Archivo leído — presioná IMPORTAR'); };
     reader.readAsText(file); e.target.value='';
@@ -5170,8 +5185,10 @@ const AnimIO = (() => {
     UI.openModal('modal-import-anim');
   }
 
-  function importFromFile(e) {
+  async function importFromFile(e) {
     const file=e.target.files[0]; if(!file) return;
+    const err = await validateFile(file, 'json');
+    if (err) { UI.toast('⚠ ' + err); e.target.value=''; return; }
     const reader=new FileReader();
     reader.onload=ev=>{
       document.getElementById('import-anim-json').value=ev.target.result;
@@ -5395,8 +5412,30 @@ const UI = (() => {
     });
   }
 
-  function _loadPartImage(partId, file) {
+  // ── Validación de archivos ──────────────────────────────────
+  async function validateFile(file, type) {
+    const LIMITS = { json: 5, image: 10, video: 200, audio: 50 };
+    const limitMB = LIMITS[type] ?? 10;
+    if (file.size > limitMB * 1024 * 1024)
+      return `"${file.name}" supera el límite de ${limitMB} MB`;
+    if (type === 'image') {
+      const buf  = await file.slice(0, 12).arrayBuffer();
+      const b    = new Uint8Array(buf);
+      const isPNG = b[0]===0x89&&b[1]===0x50&&b[2]===0x4E&&b[3]===0x47;
+      const isJPG = b[0]===0xFF&&b[1]===0xD8;
+      const isWEBP= b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46
+                 && b[8]===0x57&&b[9]===0x45&&b[10]===0x42&&b[11]===0x50;
+      if (!isPNG && !isJPG && !isWEBP)
+        return `"${file.name}" no es una imagen válida (PNG, JPG o WEBP)`;
+    }
+    return null;
+  }
+  // ─────────────────────────────────────────────────────────
+
+  async function _loadPartImage(partId, file) {
     if (!file) return;
+    const err = await validateFile(file, 'image');
+    if (err) { toast(err); return; }
     const reader=new FileReader();
     reader.onload=e=>{
       const img=new Image();
@@ -7193,16 +7232,39 @@ document.addEventListener('DOMContentLoaded', () => {
   if (_openJSON) {
     sessionStorage.removeItem('mf_open_character');
     try {
-      const data = JSON.parse(_openJSON);
-      document.getElementById('import-char-json').value = JSON.stringify(data);
-      CharIO.importFromJSON();
-      if (data._localId) _currentLocalId = data._localId;
-      UI.toast('✓ Personaje abierto desde biblioteca');
+      const _parsed = JSON.parse(_openJSON);
+      // Validar estructura mínima antes de usar
+      if (
+        typeof _parsed !== 'object' || _parsed === null ||
+        typeof _parsed.name !== 'string' ||
+        typeof _parsed.parts !== 'object' || _parsed.parts === null
+      ) {
+        console.warn('[MF] open from session: estructura inválida, descartando');
+      } else {
+        const data = _parsed;
+        document.getElementById('import-char-json').value = JSON.stringify(data);
+        CharIO.importFromJSON();
+        if (data._localId) _currentLocalId = data._localId;
+        UI.toast('✓ Personaje abierto desde biblioteca');
+      }
     } catch(e) { console.warn('[MF] open from session:', e); }
   } else {
     setTimeout(_restoreAutosave, 1000);
   }
 });
+</script>
+<script>
+// Anti-clickjacking: si la página está dentro de un iframe, redirigir
+if (window.top !== window.self) {
+  try {
+    // Verificar que podemos acceder a top.location (falla en sandboxes cross-origin)
+    const topHref = window.top.location.href;
+    document.body.innerHTML = '';
+    window.top.location = window.self.location;
+  } catch(e) {
+    // Sandbox cross-origin (ej: preview de editor) — no hacer nada
+  }
+}
 </script>
 </body>
 </html>
