@@ -14,6 +14,23 @@ function safeParse(jsonStr) {
     return val;
   }));
 }
+
+function normalizeKeyframeTimes(frames) {
+  if (!Array.isArray(frames) || frames.length === 0) return frames;
+  frames.sort((a, b) => (Number(a.t) || 0) - (Number(b.t) || 0));
+  const minT = Number(frames[0].t) || 0;
+  const maxT = Number(frames[frames.length - 1].t) || 0;
+  if (minT === maxT) {
+    frames.forEach((frame, index) => {
+      frame.t = frames.length > 1 ? Number((index / (frames.length - 1)).toFixed(6)) : 0;
+    });
+  } else {
+    frames.forEach(frame => {
+      frame.t = Number((((Number(frame.t) || 0) - minT) / (maxT - minT)).toFixed(6));
+    });
+  }
+  return frames;
+}
 // ─────────────────────────────────────────────────────────────────
 
 // ════════════════════════════════════════════════════════════════
@@ -78,11 +95,12 @@ const CustomAnim = (() => {
       torso:fa.torso??0, head:fa.head??0,
     };
     frames.push(newFrame);
+    normalizeKeyframeTimes(frames);
     setFrames(frames);
-    PoseEditor.setFrozenFrame(frames.length-1);
+    PoseEditor.setFrozenFrame(frames.indexOf(newFrame));
     PoseEditor.initFrozenAngles();
     buildList(); KeyframeSystem.buildKFList(); AnimRenderer.drawFrozenFrame();
-    UI.toast(`✓ Pose ${frames.length} guardada (t=${newT})`);
+    UI.toast(`✓ Pose ${frames.length} guardada (t=${newFrame.t})`);
   }
 
   function deleteFrame(idx) {
@@ -331,40 +349,66 @@ const CharIO = (() => {
 // MODULE: AnimIO
 // Import / Export de animaciones (.nranim / .json)
 // ════════════════════════════════════════════════════════════════
-const AnimIO = (() => {
+var AnimIO = window.AnimIO = (() => {
+  function buildRigFlowAnimJSON() {
+    return {
+      format:'rigflow_anim', version:'nanorig-v8',
+      name: KeyframeSystem.getCurrent(),
+      params: { ...AnimController.getParams() },
+      frames: KeyframeSystem.getKeyframes(),
+    };
+  }
+
   function buildAnimJSON() {
     return {
-      version:'nanorig-v6', preset:KeyframeSystem.getCurrent(),
-      params:{ ...AnimController.getParams() }, position:{ x:0, y:0 },
-      keyframes:KeyframeSystem.getKeyframes(), allKeyframes:KeyframeSystem.getStore(),
+      format:'rigflow_anim', version:'nanorig-v8',
+      name: KeyframeSystem.getCurrent(),
+      params: { ...AnimController.getParams() },
+      frames: KeyframeSystem.getKeyframes(),
+      keyframes: KeyframeSystem.getKeyframes(),
+      allKeyframes: KeyframeSystem.getStore(),
     };
   }
 
   function exportAnim() {
-    document.getElementById('export-anim-json').value = JSON.stringify(buildAnimJSON(),null,2);
+    document.getElementById('export-anim-json').value = JSON.stringify(buildRigFlowAnimJSON(),null,2);
     UI.openModal('modal-export-anim');
   }
 
   function openImport() {
-    document.getElementById('import-anim-json').value='';
+    const fileInput = document.getElementById('import-anim-file');
+    if (fileInput) fileInput.value = '';
+    window._mfPendingAnimFile = null;
+    const filenameLabel = document.getElementById('import-anim-filename');
+    if (filenameLabel) filenameLabel.textContent = 'Ningún archivo seleccionado';
+    const jsonArea = document.getElementById('import-anim-json');
+    if (jsonArea) jsonArea.value = '';
     UI.openModal('modal-import-anim');
   }
 
-  function importFromFile(e) {
-    const file=e.target.files[0]; if(!file) return;
-    const reader=new FileReader();
-    reader.onload=ev=>{
-      document.getElementById('import-anim-json').value=ev.target.result;
-      if (file.name.endsWith('.nranim')) importFromJSON();
-      else UI.toast('Archivo leído — presioná IMPORTAR');
+  function importFromFileDirect() {
+    const fileInput = document.getElementById('import-anim-file');
+    if (!fileInput || !fileInput.files?.length) {
+      UI.toast('⚠ Seleccioná un archivo primero');
+      return;
+    }
+    const file = fileInput.files[0];
+    const reader = new FileReader();
+    reader.onload = ev => {
+      document.getElementById('import-anim-json').value = ev.target.result;
+      importFromJSON();
+      fileInput.value = '';
+      window._mfPendingAnimFile = null;
+      const filenameLabel = document.getElementById('import-anim-filename');
+      if (filenameLabel) filenameLabel.textContent = 'Ningún archivo seleccionado';
     };
-    reader.readAsText(file); e.target.value='';
+    reader.readAsText(file);
   }
 
-  function importFromJSON() {
-    const txt=document.getElementById('import-anim-json').value.trim();
-    if(!txt){UI.toast('⚠ Pegá el JSON primero');return;}
-    let data; try{data=safeParse(txt);}catch(err){UI.toast('⚠ JSON inválido: '+err.message);return;}
+  function importFromJSON(raw) {
+    const txt = typeof raw === 'string' ? raw.trim() : document.getElementById('import-anim-json')?.value?.trim() || '';
+    if (!txt) { UI.toast('⚠ Seleccioná un archivo o pegá el JSON primero'); return; }
+    let data; try { data = safeParse(txt); } catch(err) { UI.toast('⚠ JSON inválido: '+err.message); return; }
     let importedCount=0, firstPreset=null;
     const store = KeyframeSystem.getStore();
 
@@ -381,23 +425,49 @@ const AnimIO = (() => {
       });
     } else if (data.allKeyframes&&typeof data.allKeyframes==='object') {
       Object.assign(store, data.allKeyframes);
+      Object.values(store).forEach(normalizeKeyframeTimes);
       importedCount=Object.keys(data.allKeyframes).length;
       firstPreset=data.preset||Object.keys(data.allKeyframes)[0];
     } else if (data.keyframes&&data.preset) {
-      store[data.preset]=data.keyframes; importedCount=1; firstPreset=data.preset;
+      store[data.preset]=normalizeKeyframeTimes(data.keyframes);
+      importedCount=1; firstPreset=data.preset;
     } else if (data.format==='rigflow_anim'&&Array.isArray(data.frames)) {
-      const name=data.name||'imported_anim'; store[name]=data.frames; importedCount=1; firstPreset=name;
+      const name=data.name||'imported_anim';
+      store[name]=normalizeKeyframeTimes(data.frames);
+      importedCount=1; firstPreset=name;
     }
 
     if (!importedCount){UI.toast('⚠ No se encontraron animaciones');return;}
-    const importedPreset=firstPreset||data.preset||KeyframeSystem.getCurrent();
-    if (importedPreset) KeyframeSystem.setPreset(importedPreset);
     if (data.params) Object.assign(AnimController.getParams(), data.params);
     AnimController.syncSlidersFromParams();
-    KeyframeSystem.buildPresetTabs(); KeyframeSystem.buildKFList(); KeyframeSystem.buildImportedAnimList();
+
+    // Cargar automáticamente la primera animación importada en el editor principal
+    if (firstPreset) {
+      // Detener cualquier reproducción anterior
+      AnimController.stop();
+      PresetPlayer.forceStop();
+
+      // Apuntar el editor principal a esta animación
+      KeyframeSystem._setCurrentSilent(firstPreset);
+
+      // Actualizar el campo de nombre en el panel de creación
+      const caName = document.getElementById('ca-name');
+      if (caName) caName.value = firstPreset;
+
+      // Reconstruir la lista de frames y el panel KF
+      CustomAnim.buildList();
+      KeyframeSystem.buildKFList();
+      AnimRenderer.drawFrozenFrame();
+
+      // Actualizar el indicador de frame
+      AnimController.updateFrameIndicator();
+    }
+
     UI.closeModal('modal-import-anim');
-    UI.setMode('preview'); AnimController.start();
-    UI.toast(`✓ ${importedCount} animación(es) importadas — "${importedPreset}"`);
+    // Cambiar a modo ANIMATE para que el usuario vea el editor principal
+    if (App.mode !== 'preview') UI.setMode('preview');
+    const countMsg = importedCount > 1 ? ` (${importedCount} animaciones — editando "${firstPreset}")` : '';
+    UI.toast(`✓ Animación importada${countMsg}`);
   }
 
   function download() {
@@ -413,7 +483,7 @@ const AnimIO = (() => {
     navigator.clipboard.writeText(txt).then(()=>UI.toast('⎘ JSON copiado')).catch(()=>UI.toast('⚠ Error'));
   }
 
-  return { export:exportAnim, openImport, importFromFile, importFromJSON, download, copyJSON };
+  return { export:exportAnim, openImport, importFromFileDirect, importFromJSON, download, copyJSON };
 })();
 
 

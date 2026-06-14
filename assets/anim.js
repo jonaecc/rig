@@ -69,8 +69,28 @@ const KeyframeSystem = (() => {
     if (!kfs.length) return {};
     if (kfs.length === 1) return { ...kfs[0] };
     const sorted = [...kfs].sort((a,b) => a.t - b.t);
-    if (t <= sorted[0].t) return { ...sorted[0] };
-    if (t >= sorted[sorted.length-1].t) return { ...sorted[sorted.length-1] };
+    const first = sorted[0], last = sorted[sorted.length-1];
+
+    // Segmento de loop: del último keyframe de vuelta al primero.
+    // Cubre el rango [last.t, 1.0) → se interpola hacia first en t=1.0.
+    if (t >= last.t) {
+      const segDur = Math.max(1.0 - last.t, 0.001);
+      const tRaw   = (t - last.t) / segDur;
+      const alpha  = tRaw * tRaw * (3 - 2 * tRaw);
+      const lerp   = (x, y, def=0) => ((x??def) + ((y??def)-(x??def))*alpha);
+      return {
+        speed:lerp(last.speed,first.speed,2.2), bob:lerp(last.bob,first.bob,0),
+        tilt:lerp(last.tilt,first.tilt,0), arm:lerp(last.arm,first.arm,0), elbow:lerp(last.elbow,first.elbow,20),
+        leg:lerp(last.leg,first.leg,0), knee:lerp(last.knee,first.knee,25), head:lerp(last.head,first.head,0),
+        uarm_r:lerp(last.uarm_r,first.uarm_r), uarm_l:lerp(last.uarm_l,first.uarm_l),
+        farm_r:lerp(last.farm_r,first.farm_r), farm_l:lerp(last.farm_l,first.farm_l),
+        thigh_r:lerp(last.thigh_r,first.thigh_r), thigh_l:lerp(last.thigh_l,first.thigh_l),
+        shin_r:lerp(last.shin_r,first.shin_r), shin_l:lerp(last.shin_l,first.shin_l),
+        torso:lerp(last.torso,first.torso), px:lerp(last.px,first.px,0), py:lerp(last.py,first.py,0), rot:lerp(last.rot,first.rot,0),
+      };
+    }
+
+    if (t <= first.t) return { ...first };
     let a = sorted[0], b = sorted[1];
     for (let i = 0; i < sorted.length-1; i++) {
       if (t >= sorted[i].t && t <= sorted[i+1].t) { a=sorted[i]; b=sorted[i+1]; break; }
@@ -240,9 +260,7 @@ const KeyframeSystem = (() => {
         // Marcar chip activo
         chips.querySelectorAll('.imp-anim-chip').forEach(c => c.classList.remove('active'));
         chip.classList.add('active');
-        // Activar preset en KeyframeSystem
-        setPreset(name);
-        // Abrir editor de frames
+        // Abrir editor de frames (NO llama setPreset para no contaminar _current)
         ImportedAnimEditor.open(name);
       };
       chips.appendChild(chip);
@@ -510,6 +528,7 @@ const AnimController = (() => {
   }
 
   function startPlaying() {
+    _animT = 0;
     _isPlaying = true;
     PoseEditor.reset();
     start();
@@ -521,6 +540,12 @@ const AnimController = (() => {
   }
 
   function togglePlayPause() {
+    // Si el editor de animaciones importadas tiene su propio play activo,
+    // delegarle el toggle para no interferir con su RAF loop
+    const impEditor = (typeof ImportedAnimEditor !== 'undefined') ? ImportedAnimEditor : null;
+    const impActive = impEditor && document.getElementById('imp-frame-editor')?.style.display !== 'none';
+    if (impActive) { impEditor.togglePlay(); return; }
+
     if (_isPlaying) {
       // Pause
       _isPlaying = false;
@@ -597,54 +622,201 @@ const AnimController = (() => {
 // ════════════════════════════════════════════════════════════════
 // MODULE: ImportedAnimEditor
 // Editor de animaciones importadas.
-// Usa el PoseEditor y KeyframeSystem existentes — no reinventa
-// el drag, solo gestiona qué animación y frame están activos.
+//
+// DISEÑO DE AISLAMIENTO:
+//   • Nunca toca KeyframeSystem._current — lee/escribe frames
+//     directamente desde getStore()[_animName].
+//   • Tiene su propio RAF loop (_rafId) completamente separado
+//     de AnimController — así el play/pause del editor importado
+//     no interfiere con CustomAnim, PresetPlayer ni btn-play-pause.
+//   • Al abrir guarda el _current previo y lo restaura al cerrar.
 // ════════════════════════════════════════════════════════════════
 const ImportedAnimEditor = (() => {
-  let _animName = null;
-  let _frameIdx = 0;
+  let _animName   = null;
+  let _frameIdx   = 0;
+  let _isPlaying  = false;
+  let _rafId      = null;
+  let _animT      = 0;
+  let _lastTS     = null;
+  // Contexto previo que había en KeyframeSystem antes de abrir el editor
+  let _prevCurrent = null;
 
+  // ── Acceso directo a los frames sin tocar _current ───────────
   function _getFrames() {
     if (!_animName) return [];
     return KeyframeSystem.getStore()[_animName] ?? [];
   }
 
-  // Abrir editor para una animación importada:
-  // 1. Apunta KeyframeSystem al preset de la animación
-  // 2. Apunta PoseEditor al frame 0
-  // 3. El drag existente ya guarda en el frame correcto via savePoseToKF()
+  function _setFrames(kfs) {
+    if (!_animName) return;
+    KeyframeSystem.getStore()[_animName] = kfs;
+  }
+
+  function isActive() {
+    return !!_animName && document.getElementById('imp-frame-editor')?.style.display !== 'none';
+  }
+
+  function getCurrentFrameIndex() {
+    return _frameIdx;
+  }
+
+  function getName() {
+    return _animName;
+  }
+
+  // ── Render propio: dibuja un frame congelado de nuestra animación
+  // sin depender de KeyframeSystem.getKeyframes() (que usa _current)
+  function _drawFrame(idx) {
+    const kfs = _getFrames();
+    if (!kfs.length) return;
+    const kf = kfs[Math.max(0, Math.min(idx, kfs.length - 1))];
+    // Cargar ángulos en PoseEditor y dibujar
+    _loadKFIntoPoseEditor(kf);
+    AnimRenderer.drawFrozenFrame();
+  }
+
+  function _loadKFIntoPoseEditor(kf) {
+    if (!kf) return;
+    // Escribir directamente en PoseEditor sin pasar por KeyframeSystem
+    const fa = {
+      uarm_r:  kf.uarm_r  ?? kf.arm   ?? 0,
+      uarm_l:  kf.uarm_l  ?? -(kf.arm ?? 0),
+      farm_r:  kf.farm_r  ?? kf.elbow ?? 0,
+      farm_l:  kf.farm_l  ?? -(kf.elbow ?? 0),
+      thigh_r: kf.thigh_r ?? kf.leg   ?? 0,
+      thigh_l: kf.thigh_l ?? -(kf.leg ?? 0),
+      shin_r:  kf.shin_r  ?? kf.knee  ?? 0,
+      shin_l:  kf.shin_l  ?? -(kf.knee ?? 0),
+      head:    kf.head    ?? 0,
+      torso:   kf.torso   ?? kf.tilt  ?? 0,
+    };
+    // PoseEditor.getFrozenAngles() es el objeto mutable — lo actualizamos
+    Object.assign(PoseEditor.getFrozenAngles(), fa);
+    const off = (kf.px != null) ? { x: kf.px, y: kf.py ?? 0 } : null;
+    PoseEditor.setAnimOffset(off);
+    PoseEditor.setRotation(kf.rot ?? 0);
+  }
+
+  // ── Loop de reproducción propio (RAF independiente) ───────────
+  function _startLoop() {
+    _stopLoop();
+    _animT = 0;
+    _lastTS = null;
+
+    function loop(ts) {
+      if (!_isPlaying) return;
+      if (!_lastTS) _lastTS = ts;
+      _animT += (ts - _lastTS) / 1000;
+      _lastTS = ts;
+
+      const kfs = _getFrames();
+      if (kfs.length >= 1) {
+        const speed = kfs[0]?.speed ?? 2.2;
+        const tNorm = (_animT * speed) % 1.0;
+        const p = _evalAt(tNorm, kfs);
+        _loadKFIntoPoseEditor(p);
+        AnimRenderer.drawFrozenFrame(tNorm);
+      }
+      _rafId = requestAnimationFrame(loop);
+    }
+    _rafId = requestAnimationFrame(loop);
+  }
+
+  function _stopLoop() {
+    if (_rafId) { cancelAnimationFrame(_rafId); _rafId = null; }
+    _isPlaying = false;
+    _animT = 0;
+    _lastTS = null;
+  }
+
+  function _evalAt(t, kfs) {
+    if (!kfs.length) return {};
+    if (kfs.length === 1) return { ...kfs[0] };
+    const sorted = [...kfs].sort((a, b) => a.t - b.t);
+    const first = sorted[0];
+    const last = sorted[sorted.length - 1];
+
+    if (t <= first.t) return { ...first };
+
+    let segA, segB, tLocal;
+    if (t >= last.t) {
+      segA = last;
+      segB = first;
+      tLocal = (t - last.t) / Math.max(1.0 - last.t, 0.001);
+    } else {
+      segA = sorted[0];
+      segB = sorted[1];
+      for (let i = 0; i < sorted.length - 1; i++) {
+        if (t >= sorted[i].t && t <= sorted[i + 1].t) {
+          segA = sorted[i];
+          segB = sorted[i + 1];
+          break;
+        }
+      }
+      tLocal = (t - segA.t) / Math.max(segB.t - segA.t, 0.001);
+    }
+
+    const alpha = tLocal * tLocal * (3 - 2 * tLocal);
+    const lp = (key, def = 0) => ((segA[key] ?? def) + ((segB[key] ?? def) - (segA[key] ?? def)) * alpha);
+
+    return {
+      speed:   lp('speed',   2.2),
+      bob:     lp('bob',     0),
+      torso:   lp('torso',   0),
+      head:    lp('head',    0),
+      px:      lp('px',      0),
+      py:      lp('py',      0),
+      rot:     lp('rot',     0),
+      uarm_r:  lp('uarm_r',  0),
+      uarm_l:  lp('uarm_l',  0),
+      farm_r:  lp('farm_r',  0),
+      farm_l:  lp('farm_l',  0),
+      thigh_r: lp('thigh_r', 0),
+      thigh_l: lp('thigh_l', 0),
+      shin_r:  lp('shin_r',  0),
+      shin_l:  lp('shin_l',  0),
+    };
+  }
+
+  // ── API pública ───────────────────────────────────────────────
   function open(animName) {
-    _animName = animName;
-    _frameIdx = 0;
+    // Detener cualquier reproducción previa (preset, custom o propia)
+    _stopLoop();
+    if (AnimController.isPlaying()) AnimController.stop();
+
+    // Guardar contexto previo para restaurar al cerrar
+    _prevCurrent = KeyframeSystem.getCurrent();
+
+    _animName  = animName;
+    _frameIdx  = 0;
 
     const editor = document.getElementById('imp-frame-editor');
     const nameEl = document.getElementById('imp-anim-name');
     if (editor) editor.style.display = '';
     if (nameEl) nameEl.textContent   = animName;
 
-    // Detener animación si está corriendo
-    if (AnimController.isPlaying()) {
-      AnimController.stop();
-      const btn = document.getElementById('btn-play-pause');
-      if (btn) { btn.textContent = '▶'; btn.classList.remove('active'); }
-    }
+    // Actualizar botón play propio
+    const playBtn = document.getElementById('imp-play-btn');
+    if (playBtn) playBtn.textContent = '▶ PLAY';
 
-    // Apuntar KeyframeSystem a esta animación
-    KeyframeSystem._setCurrentSilent(animName);
-
-    // Apuntar PoseEditor al frame 0 y cargar sus ángulos
+    // Hacer que PoseEditor utilice la animación importada sin contaminar el preset activo
+    KeyframeSystem._setCurrentSilent(_animName);
     PoseEditor.setFrozenFrame(0);
     PoseEditor.initFrozenAngles();
-
     _updateNav();
-    AnimRenderer.drawFrozenFrame();
-    AnimController.updateFrameIndicator();
+    _updateFrameIndicatorLocal();
   }
 
   function close() {
+    _stopLoop();
     _animName = null;
     const editor = document.getElementById('imp-frame-editor');
     if (editor) editor.style.display = 'none';
+    // Restaurar contexto previo si lo teníamos
+    if (_prevCurrent) {
+      KeyframeSystem._setCurrentSilent(_prevCurrent);
+      _prevCurrent = null;
+    }
   }
 
   function _updateNav() {
@@ -655,8 +827,18 @@ const ImportedAnimEditor = (() => {
     if (label)  label.textContent = `${_frameIdx + 1} / ${kfs.length}`;
   }
 
-  // Ir a un frame concreto — apunta PoseEditor a ese frame
+  function _updateFrameIndicatorLocal() {
+    const kfs = _getFrames();
+    const el  = document.getElementById('frame-indicator');
+    if (!el) return;
+    if (_frameIdx >= 0 && _frameIdx < kfs.length) {
+      el.textContent = `[IMP] Frame ${_frameIdx + 1} / ${kfs.length}  (t=${(kfs[_frameIdx]?.t ?? 0).toFixed(2)})`;
+      el.style.color = 'var(--acc2)';
+    }
+  }
+
   function goToFrame(idx) {
+    if (_isPlaying) return; // ignorar durante reproducción
     const kfs = _getFrames();
     _frameIdx = Math.max(0, Math.min(idx, kfs.length - 1));
     PoseEditor.setFrozenFrame(_frameIdx);
@@ -664,71 +846,70 @@ const ImportedAnimEditor = (() => {
     _updateNav();
     AnimRenderer.drawFrozenFrame();
     AnimController.updateFrameIndicator();
+    _updateFrameIndicatorLocal();
   }
 
   function stepFrame(delta) { goToFrame(_frameIdx + delta); }
 
-  // "✓ GUARDAR FRAME" — fuerza el save de la pose actual al frame
-  // (normalmente ocurre automáticamente en onMouseUp, pero este botón
-  //  permite guardarlo explícitamente sin necesidad de arrastrar nada)
   function updateFrame() {
     PoseEditor.savePoseToKF();
     _updateNav();
     UI.toast(`✓ Frame ${_frameIdx + 1} guardado`);
   }
 
-  // togglePlay — reproduce la animación importada en el canvas
   function togglePlay() {
     const btn = document.getElementById('imp-play-btn');
-    if (AnimController.isPlaying()) {
-      AnimController.stop();
-      const mainBtn = document.getElementById('btn-play-pause');
-      if (mainBtn) { mainBtn.textContent = '▶'; mainBtn.classList.remove('active'); }
+    if (_isPlaying) {
+      _stopLoop();
       if (btn) btn.textContent = '▶ PLAY';
+      // Volver a mostrar el frame actual en modo edición
       PoseEditor.setFrozenFrame(_frameIdx);
-      PoseEditor.initFrozenAngles();
-      AnimRenderer.drawFrozenFrame();
+      _drawFrame(_frameIdx);
+      _updateFrameIndicatorLocal();
     } else {
-      KeyframeSystem._setCurrentSilent(_animName);
-      PoseEditor.reset();
-      AnimController.startPlaying();
-      const mainBtn = document.getElementById('btn-play-pause');
-      if (mainBtn) { mainBtn.textContent = '⏸'; mainBtn.classList.add('active'); }
+      const kfs = _getFrames();
+      if (!kfs.length) { UI.toast('⚠ No hay frames'); return; }
+      // Detener cualquier otra reproducción antes de empezar la nuestra
+      if (AnimController.isPlaying()) AnimController.stop();
+      PresetPlayer.forceStop();
+      _isPlaying = true;
       if (btn) btn.textContent = '⏸ PAUSE';
+      // Indicador global → LIVE (de la animación importada)
+      const fi = document.getElementById('frame-indicator');
+      if (fi) { fi.textContent = `● LIVE [${_animName}]`; fi.style.color = 'var(--acc2)'; }
+      _startLoop();
     }
   }
 
-  // Añadir un frame nuevo (duplicado del actual, insertado a continuación)
   function addFrame() {
     const kfs = _getFrames();
+    // Duplicar frame actual con nueva t
     const cur  = { ...(kfs[_frameIdx] ?? {}) };
     const maxT = kfs.length ? Math.max(...kfs.map(k => k.t ?? 0)) : 0;
     cur.t = parseFloat(Math.min(maxT + 0.25, 1.0).toFixed(2));
     kfs.splice(_frameIdx + 1, 0, cur);
-    KeyframeSystem.getStore()[_animName] = kfs;
+    _setFrames(kfs);
     _frameIdx += 1;
     PoseEditor.setFrozenFrame(_frameIdx);
-    PoseEditor.initFrozenAngles();
+    _drawFrame(_frameIdx);
     _updateNav();
-    AnimRenderer.drawFrozenFrame();
+    _updateFrameIndicatorLocal();
     UI.toast(`✓ Frame añadido (${kfs.length} total)`);
   }
 
-  // Eliminar frame actual
   function deleteFrame() {
     const kfs = _getFrames();
     if (kfs.length <= 1) { UI.toast('⚠ Debe quedar al menos 1 frame'); return; }
     kfs.splice(_frameIdx, 1);
-    KeyframeSystem.getStore()[_animName] = kfs;
+    _setFrames(kfs);
     _frameIdx = Math.max(0, _frameIdx - 1);
     PoseEditor.setFrozenFrame(_frameIdx);
-    PoseEditor.initFrozenAngles();
+    _drawFrame(_frameIdx);
     _updateNav();
-    AnimRenderer.drawFrozenFrame();
+    _updateFrameIndicatorLocal();
     UI.toast(`✓ Frame eliminado (${kfs.length} restantes)`);
   }
 
-  // Exportar la animación editada como .json descargable
   function exportAnim() {
     if (!_animName) return;
     const kfs  = _getFrames();
@@ -740,11 +921,14 @@ const ImportedAnimEditor = (() => {
       keyframes: kfs,
     };
     const a = document.createElement('a');
-    a.href  = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    a.href     = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type:'application/json' }));
     a.download = _animName + '_editada.json';
     a.click();
     UI.toast(`⬇ "${_animName}_editada.json" exportada`);
   }
 
-  return { open, close, goToFrame, stepFrame, updateFrame, togglePlay, addFrame, deleteFrame, exportAnim };
+  return {
+    open, close, goToFrame, stepFrame, updateFrame, togglePlay, addFrame, deleteFrame, exportAnim,
+    isActive, getActiveFrames: _getFrames, getCurrentFrameIndex, getName,
+  };
 })();

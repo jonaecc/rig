@@ -15,7 +15,6 @@
   base-uri      'self';
   form-action   'self';
 ">
-<meta http-equiv="X-Frame-Options" content="DENY">
 <title>RigFlow — Scene Editor</title>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Instrument+Sans:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.min.js"
@@ -549,6 +548,13 @@ body::after {
 
   <!-- RENDER — siempre visible, pegado al final -->
   <button class="tb-btn" style="border-color:#a78bfa;color:#a78bfa;font-weight:700;background:rgba(167,139,250,.15);padding:4px 14px;flex-shrink:0" onclick="openRenderModal()" title="Exportar video MP4">🎬 RENDER</button>
+
+  <div class="sep"></div>
+  <a href="rigflow-rig.html" class="tb-btn"
+     style="display:flex;align-items:center;gap:5px;text-decoration:none;border-color:var(--acc);color:var(--acc)"
+     title="Ir al editor de personajes">
+    🎭 <span>PERSONAJE</span>
+  </a>
 
   <div class="spacer"></div>
 </div>
@@ -6596,7 +6602,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 <script>
 // Anti-clickjacking: si la página está dentro de un iframe, redirigir
-if (window.top !== window.self) {
+if (window.location.protocol !== 'file:' && window.top !== window.self) {
   try {
     // Verificar que podemos acceder a top.location (falla en sandboxes cross-origin)
     const topHref = window.top.location.href;

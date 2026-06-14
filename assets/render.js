@@ -572,6 +572,9 @@ const PoseEditor = (() => {
     kf.px=off.x; kf.py=off.y; kf.rot=_poseRotation??0;
     KeyframeSystem.setKeyframes(kfs);
     KeyframeSystem.buildKFList();
+    if (typeof KeyframeSystem.buildImportedAnimList === 'function') {
+      KeyframeSystem.buildImportedAnimList();
+    }
   }
 
   const CW = 600, CH = 640;
@@ -661,7 +664,9 @@ const PoseEditor = (() => {
 
   function onMouseUp() {
     if (!_dragState) return;
-    if (_frozenFrameIdx >= 0) savePoseToKF();
+    if (_frozenFrameIdx >= 0) {
+      savePoseToKF();
+    }
     _dragState = null;
     document.getElementById('anim-canvas').style.cursor = 'default';
     AnimRenderer.drawFrozenFrame();
@@ -958,16 +963,29 @@ const AnimRenderer = (() => {
   const ac      = animCvs.getContext('2d');
   const CW = 600, CH = 640;
 
-  function drawFrozenFrame() {
-    const fi  = PoseEditor.getFrozenFrameIdx();
-    const kfs = KeyframeSystem.getKeyframes();
-    const kf  = (fi >= 0 && fi < kfs.length) ? kfs[fi] : {};
+  function _applyPartEditTransform(ctx, sp, ax, ay) {
+    if (!sp) return;
+    const rot = sp.editRot || 0;
+    const scaleX = sp.flipH ? -1 : 1;
+    const scaleY = sp.flipV ? -1 : 1;
+    if (rot === 0 && scaleX === 1 && scaleY === 1) return;
+    ctx.translate(ax, ay);
+    if (rot !== 0) ctx.rotate(rot * Math.PI / 180);
+    ctx.scale(scaleX, scaleY);
+    ctx.translate(-ax, -ay);
+  }
+
+  function drawFrozenFrame(t) {
+    const fi = PoseEditor.getFrozenFrameIdx();
     const angles = fi >= 0 ? PoseEditor.getFrozenAngles() : {};
+    const importedActive = (typeof ImportedAnimEditor !== 'undefined' && ImportedAnimEditor.isActive && ImportedAnimEditor.isActive());
+    const kfs = importedActive ? ImportedAnimEditor.getActiveFrames() : KeyframeSystem.getKeyframes();
+    const kf = (fi >= 0 && fi < kfs.length) ? kfs[fi] : {};
     const p = {
       bob:   AnimController.isBobEnabled() ? (kf.bob   ?? AnimController.getParams().bob   ?? 0) : 0,
       speed: kf.speed ?? AnimController.getParams().speed ?? 2.5,
     };
-    drawAnimFrameWithParams(p, angles, 0, 1, 1, 0);
+    drawAnimFrameWithParams(p, angles, 0, 1, 1, t, PoseEditor.getPoseOffset());
   }
 
   function drawAnimFrame(t) {
@@ -975,11 +993,10 @@ const AnimRenderer = (() => {
     const kfs = KeyframeSystem.getKeyframes();
     let p;
     if (kfs.length > 1) {
-      const sorted = [...kfs].sort((a,b)=>a.t-b.t);
-      const tMin=sorted[0].t, tMax=sorted[sorted.length-1].t;
-      const duration = Math.max(tMax-tMin, 0.001);
       const speed = AnimController.getParams().speed ?? 2.2;
-      const tNorm = tMin + ((t*speed) % duration);
+      // Ciclar en [0, 1) para que evalAt pueda interpolar desde el último
+      // frame de vuelta al primero, cubriendo todos los keyframes.
+      const tNorm = (t * speed) % 1.0;
       p = KeyframeSystem.evalAt(tNorm);
     } else {
       p = { ...AnimController.getParams() };
@@ -1036,10 +1053,12 @@ const AnimRenderer = (() => {
     if (p.px != null) PoseEditor.setAnimOffset({ x:p.px, y:p.py??0 });
     if (p.rot != null) PoseEditor.setRotation(p.rot);
 
-    drawAnimFrameWithParams(p, angles, bob, scaleX, scaleY, t);
+    const playOffset = (p.px != null) ? { x:p.px, y:p.py??0 } : null;
+    const playRot    = p.rot ?? 0;
+    drawAnimFrameWithParams(p, angles, bob, scaleX, scaleY, t, playOffset, playRot);
   }
 
-  function drawAnimFrameWithParams(p, angles, bob, scaleX, scaleY, t) {
+  function drawAnimFrameWithParams(p, angles, bob, scaleX, scaleY, t, offsetOverride, rotOverride) {
     if (bob===undefined) bob = AnimController.isBobEnabled() ? (p.bob??0) : 0;
     if (scaleX===undefined) scaleX=1;
     if (scaleY===undefined) scaleY=1;
@@ -1062,7 +1081,9 @@ const AnimRenderer = (() => {
     const finalScaleY = scaleY * (1 + bobRatio*0.04);
     const finalScaleX = scaleX * (1 / (scaleY*(1+bobRatio*0.04)));
 
-    const _off = (!AnimController.isPlaying() && PoseEditor.getPoseOffset()) ? PoseEditor.getPoseOffset() : { x:0, y:0 };
+    // Usar offsetOverride si se pasó explícitamente (durante reproducción),
+    // o el offset del PoseEditor si está pausado, o {x:0,y:0} como fallback.
+    const _off = offsetOverride ?? ((!AnimController.isPlaying() && PoseEditor.getPoseOffset()) ? PoseEditor.getPoseOffset() : { x:0, y:0 });
     const stageX = (CW/2)+(_off.x||0);
     const stageY = (CH*0.48)+(_off.y||0);
 
@@ -1085,7 +1106,7 @@ const AnimRenderer = (() => {
     ac.beginPath(); ac.ellipse(stageX,shadowY,shadowRX,shadowRX*0.18,0,0,Math.PI*2);
     ac.fillStyle='rgba(0,0,0,.5)'; ac.fill();
 
-    const _rot = PoseEditor.getPoseRotation() || 0;
+    const _rot = rotOverride != null ? rotOverride : (PoseEditor.getPoseRotation() || 0);
     if (_rot !== 0) { ac.save(); ac.translate(stageX,stageY); ac.rotate(_rot*Math.PI/180); ac.translate(-stageX,-stageY); }
 
     function drawPart(partId) {
@@ -1096,20 +1117,34 @@ const AnimRenderer = (() => {
       if (!joint) return;
       const { ax,ay,ppx,ppy,pw,ph,rad } = joint;
       const imgX=ax-ppx, imgY=ay-ppy;
+      const rotEdit = sp?.editRot || 0;
+      const flipH   = !!sp?.flipH;
+      const flipV   = !!sp?.flipV;
+      const hasEditTransform = rotEdit !== 0 || flipH || flipV;
 
       if (FFDRenderer.isEnabledForPart(partId) && partId !== 'head') {
-        // FFD: deformación por parte (toggle individual en pestaña PARTES)
+        if (hasEditTransform) {
+          ac.save();
+          ac.translate(ax, ay);
+          ac.rotate(rotEdit * Math.PI / 180);
+          ac.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+          ac.translate(-ax, -ay);
+        }
         FFDRenderer.drawPart(ac, partId, joint, img, sp, worldJoints);
+        if (hasEditTransform) ac.restore();
       } else {
-        // Clásico: PNG rotado rígidamente
-        ac.save(); ac.translate(ax,ay); ac.rotate(rad); ac.translate(-ax,-ay);
+        ac.save();
+        ac.translate(ax,ay);
+        ac.rotate(rad + rotEdit * Math.PI / 180);
+        if (flipH || flipV) ac.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+        ac.translate(-ax,-ay);
         ac.drawImage(img, imgX, imgY, pw, ph);
         ac.restore();
       }
 
       const fi = PoseEditor.getFrozenFrameIdx();
       if (!AnimController.isPlaying() && fi>=0 && PoseEditor.getDragState()?.partId===partId) {
-        ac.save(); ac.translate(ax,ay); ac.rotate(rad); ac.translate(-ax,-ay);
+        ac.save(); ac.translate(ax,ay); ac.rotate(rad + rotEdit * Math.PI / 180); ac.scale(flipH ? -1 : 1, flipV ? -1 : 1); ac.translate(-ax,-ay);
         ac.globalAlpha=0.3; ac.fillStyle='#00ffcc'; ac.fillRect(imgX,imgY,pw,ph); ac.globalAlpha=1;
         ac.restore();
       }
@@ -1118,11 +1153,22 @@ const AnimRenderer = (() => {
     LayerSystem.getOrder().forEach(partId => {
       if (partId === 'torso') {
         const j = worldJoints.torso;
+        const torsoSp = RigState.get('torso');
+        const torsoRot = torsoSp?.editRot || 0;
+        const torsoFlipH = !!torsoSp?.flipH;
+        const torsoFlipV = !!torsoSp?.flipV;
+        const torsoHasTransform = torsoRot !== 0 || torsoFlipH || torsoFlipV;
+
         if (FFDRenderer.isEnabled()) {
-          FFDRenderer.drawPart(ac, 'torso', j, ts.img, RigState.get('torso'), worldJoints);
+          if (torsoHasTransform) { ac.save(); _applyPartEditTransform(ac, torsoSp, tpivX, tpivY); }
+          FFDRenderer.drawPart(ac, 'torso', j, ts.img, torsoSp, worldJoints);
+          if (torsoHasTransform) ac.restore();
         } else {
           ac.save();
-          if (ts.pivot) { ac.translate(tpivX,tpivY); ac.rotate(tiltAng*Math.PI/180); ac.translate(-tpivX,-tpivY); }
+          ac.translate(tpivX,tpivY);
+          ac.rotate((tiltAng + torsoRot) * Math.PI/180);
+          if (torsoFlipH || torsoFlipV) ac.scale(torsoFlipH ? -1 : 1, torsoFlipV ? -1 : 1);
+          ac.translate(-tpivX,-tpivY);
           ac.drawImage(RigState.getActiveImg('torso') || ts.img, j.tox, j.toy, j.pw, j.ph);
           ac.restore();
         }
@@ -1148,29 +1194,41 @@ const AnimRenderer = (() => {
     if (_rot !== 0) ac.restore();
 
     // HUD
-    if (AnimController.isPlaying()) {
+    const importedActive = (typeof ImportedAnimEditor !== 'undefined' && ImportedAnimEditor.isActive && ImportedAnimEditor.isActive());
+    if (AnimController.isPlaying() || importedActive) {
       ac.fillStyle='rgba(0,255,204,.6)'; ac.font='10px Share Tech Mono'; ac.textAlign='center';
-      const preset=KeyframeSystem.getCurrent();
-      ac.fillText(`${preset.toUpperCase()} · ${(p.speed??2.5).toFixed(1)}hz`, stageX, 18);
+      const presetName = importedActive ? ImportedAnimEditor.getName() : KeyframeSystem.getCurrent();
+      ac.fillText(`${(presetName||'ANIM').toUpperCase()} · ${(p.speed??2.5).toFixed(1)}hz`, stageX, 18);
       ac.textAlign='left';
     }
 
     // KF timeline
-    const kfs = KeyframeSystem.getKeyframes();
-    if (kfs.length>1 && t !== undefined) {
-      const kfDuration = 1.0/Math.max((AnimController.getParams().speed??2.5),0.1);
-      const tNorm = (t % kfDuration) / kfDuration;
-      const tlX=30, tlW=CW-60, tlY=CH-18;
-      ac.strokeStyle='rgba(255,255,255,.1)'; ac.lineWidth=2;
-      ac.beginPath(); ac.moveTo(tlX,tlY); ac.lineTo(tlX+tlW,tlY); ac.stroke();
-      kfs.forEach((kf, ki) => {
-        const x = tlX+kf.t*tlW;
-        ac.fillStyle = ki===PoseEditor.getFrozenFrameIdx() ? '#00ffcc' : '#ffcc00';
-        ac.fillRect(x-2, tlY-5, 4, 10);
-      });
-      const playX = tlX+tNorm*tlW;
-      ac.fillStyle='rgba(0,255,204,.9)';
-      ac.beginPath(); ac.arc(playX,tlY,5,0,Math.PI*2); ac.fill();
+    const kfs = importedActive ? ImportedAnimEditor.getActiveFrames() : KeyframeSystem.getKeyframes();
+    if (kfs.length>1) {
+      let tNorm;
+      if (importedActive) {
+        if (typeof t === 'number') tNorm = t;
+        else {
+          const idx = ImportedAnimEditor.getCurrentFrameIndex();
+          tNorm = (idx >= 0 && idx < kfs.length) ? (kfs[idx].t ?? 0) : 0;
+        }
+      } else if (typeof t === 'number') {
+        const kfDuration = 1.0/Math.max((AnimController.getParams().speed??2.5),0.1);
+        tNorm = (t % kfDuration) / kfDuration;
+      }
+      if (tNorm !== undefined) {
+        const tlX=30, tlW=CW-60, tlY=CH-18;
+        ac.strokeStyle='rgba(255,255,255,.1)'; ac.lineWidth=2;
+        ac.beginPath(); ac.moveTo(tlX,tlY); ac.lineTo(tlX+tlW,tlY); ac.stroke();
+        kfs.forEach((kf, ki) => {
+          const x = tlX+(kf.t ?? 0)*tlW;
+          ac.fillStyle = ki===PoseEditor.getFrozenFrameIdx() ? '#00ffcc' : '#ffcc00';
+          ac.fillRect(x-2, tlY-5, 4, 10);
+        });
+        const playX = tlX+tNorm*tlW;
+        ac.fillStyle='rgba(0,255,204,.9)';
+        ac.beginPath(); ac.arc(playX,tlY,5,0,Math.PI*2); ac.fill();
+      }
     }
   }
 
