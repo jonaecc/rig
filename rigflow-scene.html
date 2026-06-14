@@ -57,7 +57,7 @@
   --timeline-h: 180px;
   --topbar-h:   52px;
   --left-w:     220px;
-  --right-w:    230px;
+  --right-w:    270px;
   color-scheme: dark;
 }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -685,6 +685,28 @@ body::after {
         <div id="prop-anim-section" style="display:none">
           <div class="prop-label" style="margin:8px 0 4px">ANIMACIÓN</div>
           <div class="anim-select-list" id="anim-select-list"></div>
+          
+          <!-- MODO DE ANIMACIÓN (NUEVO) -->
+          <div class="prop-row" style="margin-top:8px">
+            <span class="prop-key">Modo</span>
+            <select id="prop-anim-mode" onchange="updateBlockProps()" style="flex:1;background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--text);padding:5px 6px;border-radius:2px;font-size:.68rem">
+              <option value="loop">Loop</option>
+              <option value="reps">Repeticiones</option>
+            </select>
+          </div>
+          
+          <!-- VELOCIDAD (modo loop) -->
+          <div id="prop-anim-speed-row" class="prop-row">
+            <span class="prop-key" style="font-size:.46rem">Velocidad</span>
+            <input type="range" id="prop-anim-speed" min="10" max="500" value="220" step="10" style="flex:1;accent-color:var(--acc)" oninput="updateBlockProps(); document.getElementById('prop-anim-speed-val').textContent = (this.value / 100).toFixed(1) + '×'">
+            <span id="prop-anim-speed-val" style="font-size:.54rem;color:var(--acc);min-width:38px;text-align:right">2.2×</span>
+          </div>
+          
+          <!-- REPETICIONES (modo reps) -->
+          <div id="prop-anim-reps-row" class="prop-row" style="display:none">
+            <span class="prop-key">Repeticiones</span>
+            <input class="prop-input" id="prop-anim-reps" type="number" min="0.5" step="0.5" value="1" onchange="updateBlockProps()">
+          </div>
         </div>
 
         <!-- ── INICIO ── -->
@@ -741,15 +763,6 @@ body::after {
               <span id="char-mouthspeed-val" style="font-size:.54rem;color:#ff9999;font-family:'JetBrains Mono',monospace">2.8/s</span>
             </div>
             <input type="range" min="5" max="160" value="28" id="char-mouthspeed-range" style="width:100%;display:block;accent-color:#ff6060" oninput="onCharMouthSpeedInput(this.value)">
-          </div>
-
-          <!-- Vel. anim -->
-          <div style="margin-bottom:4px">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px">
-              <span style="font-size:.46rem;color:var(--muted);letter-spacing:.5px">Vel. anim</span>
-              <span id="char-animspeed-val" style="font-size:.54rem;color:var(--acc3);font-family:'JetBrains Mono',monospace">1.0×</span>
-            </div>
-            <input type="range" min="10" max="240" value="100" id="char-animspeed-range" style="width:100%;display:block;accent-color:var(--acc)" oninput="onCharAnimSpeedInput(this.value)">
           </div>
 
           <!-- Variantes de partes -->
@@ -903,12 +916,11 @@ let toastTimer; // hoisted — evita TDZ error desde engine.js
 // ═══════════════════════════════════════════════════════════
 
 // ── Paleta de colores por personaje ──
-const CHAR_COLORS = ['var(--acc)','#a78bfa','#fbbf24','#38bdf8','#ff3e6c','#4ade80','#fb923c','#e879f9'];
+const CHAR_COLORS = ['#ff7832','#a78bfa','#fbbf24','#38bdf8','#ff3e6c','#4ade80','#fb923c','#e879f9'];
 
-const BUILTIN_PRESETS = ['walk','idle','run','fight','jump','dance'];
+const BUILTIN_PRESETS = ['walk','idle'];
 const BUILTIN_LABELS  = {
-  walk:'🚶 Caminar', idle:'😐 Idle', run:'🏃 Correr',
-  fight:'👊 Pelear', jump:'⬆ Saltar', dance:'💃 Bailar'
+  walk:'🚶 Caminar', idle:'😐 Idle'
 };
 
 // ── Estado global ──
@@ -969,18 +981,6 @@ const PRESETS = {
   idle:  { bob:3,  speed:0.7, tilt:0, arm:4,  leg:2,  head:2,
            uarm_r:-8, farm_r:15, uarm_l:8, farm_l:15,
            thigh_r:5, shin_r:5, thigh_l:-5, shin_l:5 },
-  run:   { bob:22, speed:5.0, tilt:8, arm:45, leg:45, head:6,
-           uarm_r:55, farm_r:50, uarm_l:-45, farm_l:55,
-           thigh_r:38, shin_r:62, thigh_l:-42, shin_l:10 },
-  fight: { bob:8,  speed:3.0, tilt:6, arm:35, leg:20, head:5,
-           uarm_r:-30, farm_r:80, uarm_l:50, farm_l:70,
-           thigh_r:15, shin_r:20, thigh_l:-10, shin_l:20 },
-  jump:  { bob:0,  speed:1.2, tilt:0, arm:45, leg:45, head:5,
-           uarm_r:-35, farm_r:20, uarm_l:35, farm_l:20,
-           thigh_r:20, shin_r:45, thigh_l:20, shin_l:45 },
-  dance: { bob:18, speed:2.8, tilt:12, arm:50, leg:25, head:8,
-           uarm_r:-35, farm_r:35, uarm_l:50, farm_l:40,
-           thigh_r:25, shin_r:15, thigh_l:-10, shin_l:10 },
 };
 
 // ── Init ──
@@ -1476,7 +1476,41 @@ function evalAnimAt(kfs, tNorm) {
   };
 }
 
-
+function calcRootMotion(ch, active, prog, sx, sy) {
+  const canvasDx = active.destX - sx;
+  const canvasDy = active.destY - sy;
+  
+  if (ch.animState && ch.animState.keyframes && ch.animState.keyframes.length >= 2) {
+    const kfs = ch.animState.keyframes;
+    
+    // Sincronizar el offset espacial con el mismo tiempo normalizado (tNorm) que usan las extremidades
+    const p = ch.animState.params || {};
+    let speed;
+    if (active.animMode === 'reps') {
+      speed = (active.animReps ?? 1.0) / (active.dur ?? 1.0);
+    } else {
+      speed = active.animSpeed ?? p.speed ?? 2.2;
+    }
+    const tNorm = (ch.animState.t * speed) % 1.0;
+    
+    const curKf = evalAnimAt(kfs, tNorm);
+    
+    if (curKf && curKf.px != null) {
+      // "Coordenadas móviles" (el eje 0,0) que se desplazan sobre el vector del canvas
+      const movingOriginX = sx + canvasDx * prog;
+      const movingOriginY = sy + canvasDy * prog;
+      
+      // Aplicar las coordenadas nativas de la animación como offset puro
+      return { 
+        rx: movingOriginX + curKf.px, 
+        ry: movingOriginY + curKf.py 
+      };
+    }
+  }
+  
+  // Fallback a interpolación puramente lineal
+  return { rx: sx + canvasDx * prog, ry: sy + canvasDy * prog };
+}
 
 
 // ════════════════════════════════════════════════════════════════
@@ -2354,6 +2388,53 @@ void main() {
 // WebGL habilitado por defecto — usar el botón en la UI para cambiar.
 
 // ─────────────────────────────────────────────────────────────
+// calcRootMotion — interpola posición entre inicio y destino
+// ─────────────────────────────────────────────────────────────
+function calcRootMotion(char, block, progress, startX, startY) {
+  const endX = block.destX ?? startX;
+  const endY = block.destY ?? startY;
+  return {
+    rx: startX + (endX - startX) * progress,
+    ry: startY + (endY - startY) * progress,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────
+// updateBlockProps — actualiza propiedades del bloque desde el panel
+// ─────────────────────────────────────────────────────────────
+function updateBlockProps() {
+  if (!selectedBlock) return;
+  const { trackIdx, blockIdx } = selectedBlock;
+  const bl = tlTracks[trackIdx]?.blocks[blockIdx];
+  if (!bl) return;
+  updateSelectedBlock();  // reuse existing update logic
+  const modeSelect = document.getElementById('prop-anim-mode');
+  const repsInput  = document.getElementById('prop-anim-reps');
+  const speedSlider= document.getElementById('prop-anim-speed');
+  const repsRow    = document.getElementById('prop-anim-reps-row');
+  const speedRow   = document.getElementById('prop-anim-speed-row');
+  const speedVal   = document.getElementById('prop-anim-speed-val');
+  
+  if (modeSelect) bl.animMode = modeSelect.value || 'loop';
+  
+  // Actualizar valores
+  if (repsInput) {
+    const reps = parseFloat(repsInput.value);
+    if (!isNaN(reps)) bl.animReps = Math.max(0.5, reps);
+  }
+  if (speedSlider) {
+    const speed = parseFloat(speedSlider.value) / 100;
+    if (!isNaN(speed)) bl.animSpeed = Math.max(0.1, speed);
+    if (speedVal) speedVal.textContent = (speed).toFixed(1) + '×';
+  }
+  // Mostrar/ocultar filas según modo
+  const isReps = (bl.animMode ?? 'loop') === 'reps';
+  if (repsRow)  repsRow.style.display = isReps ? '' : 'none';
+  if (speedRow) speedRow.style.display = isReps ? 'none' : '';
+  drawTracks();
+}
+
+// ─────────────────────────────────────────────────────────────
 // getPartImg — resuelve la imagen activa de una parte (respeta variante)
 // ─────────────────────────────────────────────────────────────
 function getPartImg(sp) {
@@ -2421,7 +2502,21 @@ function drawCharacter(ctx, char, ci, selected) {
 
     if (kfs && kfs.length >= 2) {
       // Animación custom con keyframes: interpolar igual que el rig
-      const speed = (p.speed ?? 2.2) * (char.animSpeed ?? 1.0);
+      // Obtener velocidad: primero por bloque (si existe), sino global del personaje
+      let speed = p.speed ?? 2.2;
+      if (ci >= 0) {
+        const track = tlTracks[ci];
+        if (track) {
+          const activeBlk = track.blocks.find(b => playhead >= b.start && playhead < b.start + b.dur);
+          if (activeBlk) {
+            if (activeBlk.animMode === 'reps') {
+              speed = (activeBlk.animReps ?? 1.0) / (activeBlk.dur ?? 1.0);
+            } else {
+              speed = activeBlk.animSpeed ?? speed;
+            }
+          }
+        }
+      }
       const sorted = [...kfs].sort((a, b) => a.t - b.t);
       const tNorm = (t * speed) % 1.0;
       const kf = evalAnimAt(sorted, tNorm);
@@ -2452,7 +2547,21 @@ function drawCharacter(ctx, char, ci, selected) {
       };
     } else {
       // Animación built-in o sin keyframes: cálculo procedural original
-      const phase = t * (p.speed ?? 1) * (char.animSpeed ?? 1.0) * 2 * Math.PI;
+      let procSpeed = p.speed ?? 1;
+      if (ci >= 0) {
+        const track = tlTracks[ci];
+        if (track) {
+          const activeBlk = track.blocks.find(b => playhead >= b.start && playhead < b.start + b.dur);
+          if (activeBlk) {
+            if (activeBlk.animMode === 'reps') {
+              procSpeed = (activeBlk.animReps ?? 1.0) / (activeBlk.dur ?? 1.0);
+            } else {
+              procSpeed = activeBlk.animSpeed ?? procSpeed;
+            }
+          }
+        }
+      }
+      const phase = t * procSpeed * 2 * Math.PI;
       let tiltAng = 0, armR = 0, armL = 0, legR = 0, legL = 0, headAng = 0;
       const preset = as.basePreset || as.preset;
 
@@ -2803,15 +2912,6 @@ function applyTimelineStateAtPlayhead() {
       const startX = active._startX ?? active.startX ?? ch.x;
       const startY = active._startY ?? active.startY ?? ch.y;
 
-      if (active.destX != null && active.destY != null) {
-        const prog = Math.min((playhead - active.start) / active.dur, 1);
-        ch.x = startX + (active.destX - startX) * prog;
-        ch.y = startY + (active.destY - startY) * prog;
-      } else {
-        ch.x = startX;
-        ch.y = startY;
-      }
-
       if (active.flip !== null && active.flip !== undefined) {
         ch.flip = active.flip;
       }
@@ -2849,6 +2949,17 @@ function applyTimelineStateAtPlayhead() {
           preset: animName, basePreset: animName,
           t: tRel, params: PRESETS[animName], keyframes: null,
         };
+      }
+
+      // Calcular posición (usando root motion si existe)
+      if (active.destX != null && active.destY != null) {
+        const prog = Math.min((playhead - active.start) / active.dur, 1);
+        const rm = calcRootMotion(ch, active, prog, startX, startY);
+        ch.x = rm.rx;
+        ch.y = rm.ry;
+      } else {
+        ch.x = startX;
+        ch.y = startY;
       }
     } 
     else {
@@ -3253,12 +3364,16 @@ function wizardStep4(animName, dur) {
     opacityEnd:   null,
     scaleStart:   null,
     scaleEnd:     null,
-    flip:    null,   // null = inherit char.flip at block start; true/false = override
-    talking: null,   // null = inherit char.mouthTalking; true/false = override for this block
+    flip:    null,
+    talking: null,
     startX:  characters[wizardCharIdx].x,
     startY:  characters[wizardCharIdx].y,
     _startX: null, _startY: null,
-    _startFlip: null,  // cache runtime
+    _startFlip: null,
+    // NUEVAS PROPIEDADES DE ANIMACIÓN
+    animMode:  'loop',
+    animSpeed: 2.2,
+    animReps:  1.0,
   };
   track.blocks.push(block);
   invalidateBlockCache();
@@ -3580,22 +3695,22 @@ function drawTracks() {
         const by = ry + 3;
         const bh = trackH - 6;
         const isSelected = selectedBlock && selectedBlock.trackIdx === ci && selectedBlock.blockIdx === bi;
-        ctx.fillStyle = isSelected ? ch.color + '55' : ch.color + '33';
+        ctx.fillStyle = isSelected ? ch.color + '88' : ch.color + '55';
         ctx.fillRect(bx, by, bw, bh);
-        ctx.strokeStyle = isSelected ? ch.color : ch.color + '88';
+        ctx.strokeStyle = isSelected ? ch.color : ch.color + 'bb';
         ctx.lineWidth = isSelected ? 2 : 1;
         ctx.strokeRect(bx, by, bw, bh);
-        ctx.fillStyle = ch.color + 'aa';
+        ctx.fillStyle = ch.color;
         ctx.fillRect(bx + bw - 4, by, 4, bh);
         if (bw > 20) {
-          ctx.fillStyle = isSelected ? '#fff' : ch.color;
-          ctx.font = '9px JetBrains Mono';
+          ctx.fillStyle = isSelected ? '#fff' : 'rgba(255,255,255,0.92)';
+          ctx.font = isSelected ? 'bold 9px JetBrains Mono' : '9px JetBrains Mono';
           ctx.textAlign = 'left';
           const label = bl.anim || 'idle';
           ctx.fillText(label.slice(0, Math.floor(bw / 7)), bx + 4, by + bh * 0.65);
         }
         if (bl.destX != null && bw > 30) {
-          ctx.fillStyle = ch.color;
+          ctx.fillStyle = '#fff';
           ctx.font = '9px JetBrains Mono';
           ctx.textAlign = 'right';
           ctx.fillText('→', bx + bw - 8, by + bh * 0.65);
@@ -4226,6 +4341,12 @@ function refreshRightPanel() {
   const hasCharBlock = !!selectedBlock;
   const hasMedia     = !!selectedMedia;
 
+  // ch accesible en todo el cuerpo de la función:
+  // si hay un bloque seleccionado se usa su pista; si no, el personaje activo
+  const ch = hasCharBlock
+    ? characters[selectedBlock.trackIdx]
+    : (hasChar ? characters[selectedChar] : null);
+
   // section visibility
   const show = id => { const el=document.getElementById(id); if(el) el.style.display=''; };
   const hide = id => { const el=document.getElementById(id); if(el) el.style.display='none'; };
@@ -4249,7 +4370,6 @@ function refreshRightPanel() {
   if (hasCharBlock) {
     const { trackIdx, blockIdx } = selectedBlock;
     const bl = tlTracks[trackIdx]?.blocks[blockIdx];
-    const ch = characters[trackIdx];
     if (bl && ch) {
       document.getElementById('prop-char-name').textContent = ch.name;
       document.getElementById('prop-start').value = bl.start.toFixed(2);
@@ -4293,17 +4413,24 @@ function refreshRightPanel() {
       // Flip + Talk button labels
       _updateBlockFlipBtn(bl, ch);
       _updateBlockTalkBtn(bl, ch);
+      // Llenar propiedades de animMode
+      const modeSelect = document.getElementById('prop-anim-mode');
+      const repsInput  = document.getElementById('prop-anim-reps');
+      const speedSlider= document.getElementById('prop-anim-speed');
+      const repsRow  = document.getElementById('prop-anim-reps-row');
+      const speedRow = document.getElementById('prop-anim-speed-row');
+      const speedVal = document.getElementById('prop-anim-speed-val');
+      if (modeSelect) modeSelect.value = bl.animMode ?? 'loop';
+      if (repsInput)  repsInput.value  = (bl.animReps ?? 1.0).toFixed(1);
+      if (speedSlider) speedSlider.value = Math.round((bl.animSpeed ?? 2.2) * 100);
+      if (speedVal) speedVal.textContent = ((bl.animSpeed ?? 2.2)).toFixed(1) + '×';
+      const isReps = (bl.animMode ?? 'loop') === 'reps';
+      if (repsRow)  repsRow.style.display = isReps ? '' : 'none';
+      if (speedRow) speedRow.style.display = isReps ? 'none' : '';
     }
   }
 
   if (hasChar) {
-    const ch = characters[selectedChar];
-    const animSpd = ch.animSpeed ?? 1.0;
-    const el_animspd_r = document.getElementById('char-animspeed-range');
-    const el_animspd_v = document.getElementById('char-animspeed-val');
-    if (el_animspd_r) el_animspd_r.value             = Math.round(animSpd * 100);
-    if (el_animspd_v) el_animspd_v.textContent        = animSpd.toFixed(1) + '×';
-    // Bob toggle
     const bobBtn = document.getElementById('prop-char-bob-btn');
     const bobRow = document.getElementById('prop-char-bob-row');
     const bobOn  = ch.bobEnabled !== false;
@@ -4429,7 +4556,6 @@ function _buildAnimList() {
 
 // Legacy aliases so existing call-sites keep working
 function rebuildAnimSelectList() { refreshRightPanel(); }
-function updateBlockProps()       { refreshRightPanel(); }
 function updateScaleSlider()      { refreshRightPanel(); }
 function updateMediaBlockProps()  { refreshRightPanel(); }
 
@@ -5089,16 +5215,6 @@ function onCharBobInput(val) {
   renderScene();
 }
 
-function onCharAnimSpeedInput(val) {
-  if (selectedChar < 0 || !characters[selectedChar]) return;
-  const v = Math.max(0.1, +val / 100);
-  characters[selectedChar].animSpeed = v;
-  const lbl = document.getElementById('char-animspeed-val');
-  if (lbl) lbl.textContent = v.toFixed(1) + '×';
-  sceneDirty = true;
-  renderScene();
-}
-
 // Cambia la variante activa de una parte del personaje seleccionado
 function setCharPartVariant(partId, variantIdx) {
   if (selectedChar < 0 || !characters[selectedChar]) return;
@@ -5421,6 +5537,9 @@ function buildSaveData(nameOverride) {
         opacityEnd:   b.opacityEnd   ?? null,
         scaleStart:   b.scaleStart   ?? null,
         scaleEnd:     b.scaleEnd     ?? null,
+        animMode:     b.animMode     ?? 'loop',
+        animSpeed:    b.animSpeed    ?? 2.2,
+        animReps:     b.animReps     ?? 1.0,
       })),
     })),
     mediaTracks: mediaTracks.map(mt => ({
@@ -5559,6 +5678,9 @@ async function restoreScene(data) {
         opacityEnd:   b.opacityEnd   ?? null,
         scaleStart:   b.scaleStart   ?? null,
         scaleEnd:     b.scaleEnd     ?? null,
+        animMode:     b.animMode     ?? 'loop',
+        animSpeed:    b.animSpeed    ?? 2.2,
+        animReps:     b.animReps     ?? 1.0,
         _startX: null, _startY: null, _startFlip: null,
       })),
     }));
@@ -5788,31 +5910,39 @@ async function* generateFrames(renderFps, totalFrames, outW, outH) {
       const sorted = [...track.blocks].sort((a, b) => a.start - b.start);
       const active = sorted.find(b => t >= b.start && t < b.start + b.dur);
       if (active) {
-        // Position
         const prev  = sorted.slice().reverse().find(b => b.start + b.dur <= active.start);
         const sx    = active.startX ?? prev?.destX ?? savedStates[ci].x;
         const sy    = active.startY ?? prev?.destY ?? savedStates[ci].y;
-        if (active.destX != null) {
-          const prog = Math.min((t - active.start) / active.dur, 1);
-          ch.x = sx + (active.destX - sx) * prog;
-          ch.y = sy + (active.destY - sy) * prog;
-        } else { ch.x = sx; ch.y = sy; }
+
         // Flip + talking
         if (active.flip    != null) ch.flip         = active.flip;
         else                        ch.flip         = savedStates[ci].flip;
         if (active.talking != null) ch.mouthTalking = active.talking;
         else                        ch.mouthTalking = false;
-        // Animation (t relative to block start)
+        
+        // Animation (t relative to block start) MUST be evaluated first for root motion
         const tRel  = t - active.start;
         const aname = active.anim || 'idle';
         const saved = ch.animations.find(a => a.name === aname);
         if (saved) {
-          ch.animState = { preset: aname, basePreset: saved.preset || 'walk', t: tRel, params: saved.params || PRESETS[saved.preset] || PRESETS['walk'] };
+          const rawKfs = (saved.keyframes && saved.keyframes.length >= 2) ? saved.keyframes : null;
+          if (rawKfs && !saved._normalizedKFs) saved._normalizedKFs = normalizeKFs(rawKfs);
+          const kfs = saved._normalizedKFs ?? null;
+          ch.animState = { preset: aname, basePreset: saved.preset || 'walk', t: tRel, params: saved.params || PRESETS[saved.preset] || PRESETS['walk'], keyframes: kfs };
         } else if (PRESETS[aname]) {
-          ch.animState = { preset: aname, basePreset: aname, t: tRel, params: PRESETS[aname] };
+          ch.animState = { preset: aname, basePreset: aname, t: tRel, params: PRESETS[aname], keyframes: null };
         } else {
           ch.animState.t = tRel;
+          ch.animState.keyframes = null;
         }
+
+        // Position
+        if (active.destX != null) {
+          const prog = Math.min((t - active.start) / active.dur, 1);
+          const rm = calcRootMotion(ch, active, prog, sx, sy);
+          ch.x = rm.rx;
+          ch.y = rm.ry;
+        } else { ch.x = sx; ch.y = sy; }
       } else {
         // Between blocks or before first
         const prev = sorted.slice().reverse().find(b => b.start + b.dur <= t);
