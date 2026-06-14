@@ -9,7 +9,7 @@
   style-src     'self' 'unsafe-inline' https://fonts.googleapis.com;
   font-src      https://fonts.gstatic.com;
   img-src       'self' blob: data:;
-  connect-src   'none';
+  connect-src   https://rigflow.lemonsqueezy.com;
   object-src    'none';
   base-uri      'self';
   form-action   'self';
@@ -200,56 +200,89 @@
 }
 .donate-intro p + p{margin-top:12px;}
 .donate-intro strong{color:rgba(232,228,220,0.75);font-weight:500;}
-.donate-grid{
-  display:grid;grid-template-columns:1fr 1fr 1fr;
+
+/* Contenedor principal de donación libre */
+.donate-free{
+  display:grid;grid-template-columns:1fr 1fr;
   gap:1px;background:rgba(255,255,255,0.05);
   margin-bottom:32px;
 }
-.d-tier{
-  background:#0d0d0f;padding:32px 28px;
-  position:relative;cursor:pointer;
-  transition:background 0.2s;
+.donate-free-left{
+  background:#0d0d0f;padding:40px 36px;
+  display:flex;flex-direction:column;justify-content:space-between;
 }
-.d-tier:hover{background:#111114;}
-.d-tier.hot{background:#100e0c;}
-.d-badge{
-  position:absolute;top:20px;right:20px;
-  font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:0.12em;
-  color:#0d0d0f;background:#ff7832;padding:3px 8px;text-transform:uppercase;
+.donate-free-right{
+  background:#100e0c;padding:40px 36px;
+  display:flex;flex-direction:column;gap:20px;
+  position:relative;
 }
-.d-amount{
-  font-family:'Bebas Neue',sans-serif;font-size:56px;
-  letter-spacing:0.02em;line-height:1;
-  color:#e8e4dc;margin-bottom:4px;
+.dfr-tag{
+  font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.14em;
+  color:rgba(255,120,50,0.6);text-transform:uppercase;margin-bottom:16px;
 }
-.d-tier.hot .d-amount{color:#ff7832;}
-.d-period{
-  font-family:'JetBrains Mono',monospace;font-size:10px;
-  letter-spacing:0.06em;color:rgba(232,228,220,0.25);
-  margin-bottom:24px;
+.dfr-heading{
+  font-family:'Bebas Neue',sans-serif;font-size:42px;
+  letter-spacing:0.04em;line-height:1;color:#e8e4dc;margin-bottom:16px;
 }
-.d-perks{list-style:none;display:flex;flex-direction:column;gap:9px;margin-bottom:28px;}
-.d-perk{
+.dfr-heading span{color:#ff7832;}
+.dfr-body{
+  font-size:13px;line-height:1.8;color:rgba(232,228,220,0.38);
+  margin-bottom:28px;
+}
+/* Sugerencias de monto */
+.dfr-suggestions{
+  display:flex;flex-direction:column;gap:8px;
+  margin-bottom:0;
+}
+.dfr-sug-label{
+  font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.14em;
+  color:rgba(232,228,220,0.25);text-transform:uppercase;margin-bottom:4px;
+}
+.dfr-chips{display:flex;gap:8px;flex-wrap:wrap;}
+.dfr-chip{
+  font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.06em;
+  padding:7px 14px;background:transparent;
+  border:1px solid rgba(255,255,255,0.08);
+  color:rgba(232,228,220,0.35);cursor:default;
+  text-transform:uppercase;
+}
+.dfr-chip.featured{
+  border-color:rgba(255,120,50,0.35);
+  color:rgba(255,120,50,0.7);
+}
+/* Botón principal */
+.dfr-cta{
+  display:block;text-decoration:none;text-align:center;
+  padding:15px 0;margin-top:auto;
+  font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:0.08em;
+  text-transform:uppercase;cursor:pointer;
+  background:#ff7832;border:none;color:#0d0d0f;font-weight:500;
+  transition:opacity .15s;
+}
+.dfr-cta:hover{opacity:0.88;}
+/* Panel derecho: perks */
+.dfr-perks-head{
+  font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.14em;
+  color:rgba(232,228,220,0.25);text-transform:uppercase;
+}
+.dfr-perks{list-style:none;display:flex;flex-direction:column;gap:10px;}
+.dfr-perk{
   font-size:13px;color:rgba(232,228,220,0.45);
-  display:flex;align-items:flex-start;gap:8px;line-height:1.45;
+  display:flex;align-items:flex-start;gap:10px;line-height:1.5;
 }
 .perk-mark{
-  width:12px;height:12px;flex-shrink:0;margin-top:1px;
+  width:12px;height:12px;flex-shrink:0;margin-top:2px;
   border:1px solid rgba(255,120,50,0.3);
   display:flex;align-items:center;justify-content:center;
 }
 .perk-mark::after{content:'';width:4px;height:4px;background:rgba(255,120,50,0.5);}
-.d-btn{
-  display:block;text-decoration:none;text-align:center;
-  width:100%;padding:12px 0;
-  font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.08em;
-  text-transform:uppercase;cursor:pointer;
-  background:transparent;border:1px solid rgba(232,228,220,0.12);
-  color:rgba(232,228,220,0.35);
-  transition:border-color .15s,color .15s;
+/* Nota de libertad */
+.dfr-note{
+  margin-top:auto;
+  font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.08em;
+  line-height:1.8;color:rgba(232,228,220,0.18);
+  border-top:1px solid rgba(255,255,255,0.05);padding-top:16px;
 }
-.d-btn:hover{border-color:rgba(232,228,220,0.3);color:rgba(232,228,220,0.7);}
-.d-tier.hot .d-btn{background:#ff7832;border-color:#ff7832;color:#0d0d0f;font-weight:500;}
 
 .donate-footer-note{
   display:flex;align-items:flex-start;gap:16px;
@@ -268,6 +301,10 @@
   color:rgba(232,228,220,0.25);
 }
 .dfn-text strong{color:rgba(232,228,220,0.5);font-weight:400;}
+
+@media(max-width:640px){
+  .donate-free{grid-template-columns:1fr;}
+}
 
 .cta{
   padding:80px 40px;text-align:center;position:relative;overflow:hidden;
@@ -433,42 +470,48 @@
     <div class="sec-label">Apoyar el proyecto</div>
     <div class="donate-intro">
       <p>RigFlow es <strong>completamente gratis</strong>. Sin planes, sin paywalls, sin features bloqueadas.</p>
-      <p>Si te resulta útil y querés que siga creciendo, podés apoyar el desarrollo con una donación. Cada contribución permite dedicar más tiempo a nuevas features y mejoras.</p>
+      <p>Si te resulta útil y querés que siga creciendo, podés apoyar el desarrollo con lo que quieras donar. Cada contribución permite dedicar más tiempo a nuevas features y mejoras.</p>
     </div>
-    <div class="donate-grid">
-      <div class="d-tier">
-        <div class="d-amount">$1</div>
-        <div class="d-period">Donación única</div>
-        <ul class="d-perks">
-          <li class="d-perk"><div class="perk-mark"></div>Apoyás el desarrollo activo</li>
-          <li class="d-perk"><div class="perk-mark"></div>Tu nombre en los créditos de la app</li>
-        </ul>
-        <!-- LEMONSQUEEZY: reemplazar href con el link del producto de $1 -->
-        <a class="d-btn" href="LEMONSQUEEZY_LINK_$1" target="_blank" rel="noopener noreferrer">Donar $1</a>
+
+    <div class="donate-free">
+      <!-- Izquierda: llamada a la acción -->
+      <div class="donate-free-left">
+        <div>
+          <div class="dfr-tag">Donación voluntaria · único pago</div>
+          <div class="dfr-heading">Poné<br>lo que<br><span>quieras.</span></div>
+          <p class="dfr-body">No hay monto mínimo ni monto correcto. Un café, lo que tengas, o nada. Vas a poder ingresar el monto que quieras al hacer clic.</p>
+          <div class="dfr-suggestions">
+            <div class="dfr-sug-label">Sugerencias</div>
+            <div class="dfr-chips">
+              <div class="dfr-chip">$1</div>
+              <div class="dfr-chip">$3</div>
+              <div class="dfr-chip featured">$5</div>
+              <div class="dfr-chip">$10</div>
+              <div class="dfr-chip">Lo que quieras →</div>
+            </div>
+          </div>
+        </div>
+        <a class="dfr-cta" href="https://rigflow.lemonsqueezy.com/checkout/buy/659bc63b-66a9-40aa-926d-543364a50a4b" target="_blank" rel="noopener noreferrer">
+          Apoyar RigFlow →
+        </a>
       </div>
-      <div class="d-tier">
-        <div class="d-amount">$3</div>
-        <div class="d-period">Donación única</div>
-        <ul class="d-perks">
-          <li class="d-perk"><div class="perk-mark"></div>Todo lo anterior</li>
-          <li class="d-perk"><div class="perk-mark"></div>Derecho a sugerir mejoras y features directamente</li>
+
+      <!-- Derecha: beneficios -->
+      <div class="donate-free-right">
+        <div class="dfr-perks-head">Qué recibís</div>
+        <ul class="dfr-perks">
+          <li class="dfr-perk"><div class="perk-mark"></div>Tu nombre en los créditos de la app</li>
+          <li class="dfr-perk"><div class="perk-mark"></div>Posibilidad de sugerir features directamente</li>
+          <li class="dfr-perk"><div class="perk-mark"></div>Tus sugerencias tienen más peso en el roadmap</li>
+          <li class="dfr-perk"><div class="perk-mark"></div>La satisfacción de apoyar software libre e independiente</li>
         </ul>
-        <!-- LEMONSQUEEZY: reemplazar href con el link del producto de $3 -->
-        <a class="d-btn" href="LEMONSQUEEZY_LINK_$3" target="_blank" rel="noopener noreferrer">Donar $3</a>
-      </div>
-      <div class="d-tier hot">
-        <div class="d-badge">Más elegido</div>
-        <div class="d-amount">$10</div>
-        <div class="d-period">Donación única</div>
-        <ul class="d-perks">
-          <li class="d-perk"><div class="perk-mark"></div>Todo lo anterior</li>
-          <li class="d-perk"><div class="perk-mark"></div>Respuesta garantizada a tus sugerencias</li>
-          <li class="d-perk"><div class="perk-mark"></div>Tus sugerencias tienen prioridad en el roadmap</li>
-        </ul>
-        <!-- LEMONSQUEEZY: reemplazar href con el link del producto de $10 -->
-        <a class="d-btn" href="LEMONSQUEEZY_LINK_$10" target="_blank" rel="noopener noreferrer">Donar $10</a>
+        <div class="dfr-note">
+          El pago se procesa de forma segura a través de Lemon Squeezy.<br>
+          No guardamos datos de pago. Podés donar desde cualquier parte del mundo.
+        </div>
       </div>
     </div>
+
     <div class="donate-footer-note">
       <div class="dfn-icon">♥</div>
       <div class="dfn-text">
