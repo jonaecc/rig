@@ -1106,7 +1106,7 @@ document.addEventListener('DOMContentLoaded', () => {
       CharIO.export();
       const val = document.getElementById('export-char-json')?.value;
       const modal = document.getElementById('modal-export-char');
-      if (modal) { modal.style.display = 'none'; modal.classList.remove('open'); }
+      if (modal) { modal.classList.remove('open'); modal.style.display = ''; }
       if (!val) return null;
       return JSON.parse(val);
     } catch(e) { console.warn('[MF] _getCharData:', e); return null; }
