@@ -139,8 +139,9 @@ const LocalDB = (() => {
       name,
       updatedAt:  now,
       createdAt:  data._createdAt || now,
-      partCount:  data.parts ? Object.keys(data.parts).length : 0,
-      animCount:  (data.animations || []).length,
+      partCount:       data.parts ? Object.keys(data.parts).length : 0,
+      animCount:       (data.animations || []).length,
+      isDefaultSample: data._isDefaultSample || false,
       // El payload completo (puede ser varios MB con las imágenes en base64)
       payload: JSON.stringify(data),
     };
@@ -159,12 +160,13 @@ const LocalDB = (() => {
     return _getAll('characters').then(rows =>
       rows
         .map(r => ({
-          id:        r.id,
-          name:      r.name,
-          updatedAt: r.updatedAt,
-          createdAt: r.createdAt,
-          partCount: r.partCount,
-          animCount: r.animCount,
+          id:              r.id,
+          name:            r.name,
+          updatedAt:       r.updatedAt,
+          createdAt:       r.createdAt,
+          partCount:       r.partCount,
+          animCount:       r.animCount,
+          isDefaultSample: r.isDefaultSample || false,
         }))
         .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
     );
@@ -291,11 +293,35 @@ const LocalDB = (() => {
     };
   }
 
+
+  // ════════════════════════════════════════════════════════════
+  // SEED — Personaje ejemplo por defecto
+  // Inserta "Ciruja" en la biblioteca la primera vez que se abre
+  // RigFlow. No reemplaza nada si ya existe un registro con
+  // _isDefaultSample = true en el payload.
+  // ════════════════════════════════════════════════════════════
+  async function seedDefaultCharacter(charData) {
+    try {
+      const existing = await _getAll('characters');
+      const alreadySeeded = existing.some(r => {
+        try {
+          const p = JSON.parse(r.payload);
+          return p._isDefaultSample === true;
+        } catch { return false; }
+      });
+      if (alreadySeeded) return;
+      await saveCharacter(charData);
+    } catch(e) {
+      console.warn('[LocalDB] seedDefaultCharacter error:', e);
+    }
+  }
+
   return {
     saveCharacter, listCharacters, loadCharacter, deleteCharacter,
     saveScene,     listScenes,     loadScene,     deleteScene,
     setAutosave,   getAutosave,    clearAutosave,
     getStats,
     checkQuota: _checkQuota,
+    seedDefaultCharacter,
   };
 })();
