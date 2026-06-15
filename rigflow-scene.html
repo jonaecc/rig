@@ -5445,13 +5445,37 @@ function _updateBgVideoBtn() {
   }
 }
 
-// Sincroniza el video de fondo con el playhead durante export/preview
-function syncBgVideo(t) {
-  if (!bgVideo) return;
+// Sincroniza el video de fondo con el playhead durante export/preview.
+// Durante el render devuelve una Promise que se resuelve cuando el frame
+// está realmente decodificado (evento 'seeked'). En preview (awaitSeek=false)
+// funciona como antes — dispara el seek sin esperar.
+function syncBgVideo(t, awaitSeek = false) {
+  if (!bgVideo) return awaitSeek ? Promise.resolve() : undefined;
   const dur = bgVideo.duration;
-  if (!dur || isNaN(dur)) return;
+  if (!dur || isNaN(dur)) return awaitSeek ? Promise.resolve() : undefined;
   const target = t % dur;
-  if (Math.abs(bgVideo.currentTime - target) > 0.08) bgVideo.currentTime = target;
+  const delta  = Math.abs(bgVideo.currentTime - target);
+
+  if (delta <= 0.01) return awaitSeek ? Promise.resolve() : undefined; // ya está en el frame correcto
+
+  if (!awaitSeek) {
+    bgVideo.currentTime = target;
+    return;
+  }
+
+  // Modo render: esperar a que el browser decodifique el frame antes de continuar
+  return new Promise(resolve => {
+    const onSeeked = () => {
+      bgVideo.removeEventListener('seeked', onSeeked);
+      bgVideo.removeEventListener('error', onSeeked);
+      resolve();
+    };
+    bgVideo.addEventListener('seeked', onSeeked, { once: true });
+    bgVideo.addEventListener('error', onSeeked, { once: true });
+    bgVideo.currentTime = target;
+    // Timeout de seguridad: si 'seeked' no llega en 400 ms, continuar igual
+    setTimeout(resolve, 400);
+  });
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -5960,9 +5984,10 @@ async function* generateFrames(renderFps, totalFrames, outW, outH) {
     });
 
     sceneDirty = true;
-    syncBgVideo(playhead);
-    // For video background: wait a frame for the video element to decode
-    if (bgVideo && bgVideo.readyState >= 2) await new Promise(r => setTimeout(r, 0));
+    // Esperar a que el frame del video esté decodificado antes de dibujar.
+    // awaitSeek=true hace que syncBgVideo devuelva una Promise que se resuelve
+    // en el evento 'seeked', eliminando el parpadeo por frame no disponible.
+    await syncBgVideo(playhead, true);
     renderScene();
     offCtx.drawImage(sceneCanvas, 0, 0, scW, scH, 0, 0, outW, outH);
     yield offscreen;
