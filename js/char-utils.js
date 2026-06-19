@@ -205,6 +205,75 @@ function removeChar(i) {
   renderScene();
 }
 
+// ── BOB POR BLOQUE ─────────────────────────────────────────────────────────
+// El bob ya no es global al personaje; cada bloque del timeline tiene su propio
+// estado: null = AUTO (usa el valor del keyframe/preset), true = forzado ON,
+// false = forzado OFF.
+
+function toggleBlockBob() {
+  if (!selectedBlock) return;
+  const { trackIdx, blockIdx } = selectedBlock;
+  const bl = tlTracks[trackIdx]?.blocks[blockIdx];
+  if (!bl) return;
+  // Ciclo: null (AUTO) → true (ON) → false (OFF) → null (AUTO)
+  if (bl.bobEnabled == null) {
+    bl.bobEnabled = true;
+  } else if (bl.bobEnabled === true) {
+    bl.bobEnabled = false;
+  } else {
+    bl.bobEnabled = null;
+  }
+  _updateBlockBobUI(bl);
+  sceneDirty = true;
+  renderScene();
+}
+
+function onBlockBobInput(val) {
+  if (!selectedBlock) return;
+  const { trackIdx, blockIdx } = selectedBlock;
+  const bl = tlTracks[trackIdx]?.blocks[blockIdx];
+  if (!bl) return;
+  bl.bobHeight = +val;
+  const lbl = document.getElementById('block-bob-val');
+  if (lbl) lbl.textContent = val + 'px';
+  sceneDirty = true;
+  renderScene();
+}
+
+// Actualiza visualmente los controles de bob del bloque seleccionado.
+// Se llama desde toggleBlockBob() y desde refreshRightPanel().
+function _updateBlockBobUI(bl) {
+  const btn = document.getElementById('prop-block-bob-btn');
+  const row = document.getElementById('prop-block-bob-row');
+  const rng = document.getElementById('block-bob-range');
+  const lbl = document.getElementById('block-bob-val');
+  if (!btn) return;
+
+  const state = bl?.bobEnabled;   // null=AUTO, true=ON, false=OFF
+  const h     = bl?.bobHeight != null ? bl.bobHeight : 18;
+
+  if (state === true) {
+    btn.textContent    = 'ON';
+    btn.style.background   = 'rgba(255,120,50,.1)';
+    btn.style.color        = 'var(--acc)';
+    btn.style.borderColor  = 'var(--acc)';
+  } else if (state === false) {
+    btn.textContent    = 'OFF';
+    btn.style.background   = 'transparent';
+    btn.style.color        = 'var(--muted)';
+    btn.style.borderColor  = 'var(--border2)';
+  } else {
+    btn.textContent    = 'AUTO';
+    btn.style.background   = 'transparent';
+    btn.style.color        = 'rgba(232,230,224,.35)';
+    btn.style.borderColor  = 'var(--border2)';
+  }
+
+  if (row) row.style.opacity = (state === true) ? '1' : '0.4';
+  if (rng) rng.value = h;
+  if (lbl) lbl.textContent = h + 'px';
+}
+
 function setSelectedCharScale(v) {
   onScaleSliderInput(Math.round(v * 100));
 }

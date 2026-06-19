@@ -25,10 +25,11 @@ function stopPlayback() {
   });
 
   tlTracks.forEach(track => {
-    if (track) track.blocks.forEach(b => { b._startX = null; b._startY = null; });
+    if (track) track.blocks.forEach(b => { b._startX = null; b._startY = null; b._liveEndX = null; b._liveEndY = null; });
   });
 
   stopAllAudio();
+  stopAllMediaVideos();
   if (bgVideo) { bgVideo.pause(); bgVideo.currentTime = 0; }
   playhead = 0;
   invalidateBlockCache();
@@ -65,9 +66,28 @@ function applyTimelineStateAtPlayhead() {
       const prevBlock = sortedBlocks.slice().reverse().find(b => b.start + b.dur <= active.start);
       const fallbackX = prevBlock?.destX ?? _preX[ci];
       const fallbackY = prevBlock?.destY ?? _preY[ci];
-      // startX/startY es la fuente de verdad; solo se usa el fallback como último recurso.
-      const startX = active.startX ?? fallbackX;
-      const startY = active.startY ?? fallbackY;
+
+      // FIX: En bloques encadenados ADYACENTES (sin brecha entre ellos), usar la
+      // posición visual real del último frame del bloque anterior (_liveEndX/Y) como
+      // punto de inicio, en lugar del destX/destY configurado en el wizard.
+      //
+      // Raíz del bug: el wizard guarda block2.startX = block1.destX (punto de
+      // trayectoria), pero calcRootMotion devuelve block1.destX + offX al final
+      // del bloque (con el offset de animación). El personaje termina en destX+offX
+      // pero block2 arrancaba desde destX → salto visible.
+      //
+      // Con _liveEndX/Y como prioridad, block2 parte exactamente desde donde
+      // block1 terminó visualmente, sin salto.
+      //
+      // Solo para bloques adyacentes: si hay una brecha, el personaje ya descansó
+      // en destX (por el código de lastFinished) y el siguiente bloque debe partir
+      // desde ese mismo punto, no desde una posición obsoleta de _liveEndX.
+      const isAdjacentChain = prevBlock != null &&
+        Math.abs((prevBlock.start + prevBlock.dur) - active.start) < 0.001 &&
+        prevBlock._liveEndX != null;
+
+      const startX = isAdjacentChain ? prevBlock._liveEndX : (active.startX ?? fallbackX);
+      const startY = isAdjacentChain ? prevBlock._liveEndY : (active.startY ?? fallbackY);
 
       if (active.flip !== null && active.flip !== undefined) {
         ch.flip = active.flip;
@@ -118,6 +138,12 @@ function applyTimelineStateAtPlayhead() {
         ch.x = startX;
         ch.y = startY;
       }
+      // FIX: Registrar posición real en cada frame del bloque activo.
+      // El bloque siguiente lee _liveEndX/Y como punto de partida, garantizando
+      // continuidad perfecta incluso si el offset de animación introduce una
+      // pequeña desviación respecto al destX/destY configurado.
+      active._liveEndX = ch.x;
+      active._liveEndY = ch.y;
     } 
     else {
       // === NO HAY BLOQUE ACTIVO → buscar el último bloque terminado ===
@@ -219,6 +245,7 @@ function togglePlay() {
     applyTimelineStateAtPlayhead();
     if (bgVideo) bgVideo.play().catch(() => {});
     syncBgVideo(playhead);
+    syncVideoTracksToPlayhead();
     renderScene();
     _drawPlayheadOnOverlay();
 
@@ -231,6 +258,7 @@ function togglePlay() {
     applyTimelineStateAtPlayhead();
     sceneDirty = false;
     syncBgVideo(playhead);
+    syncVideoTracksToPlayhead();
     renderScene();
     _drawPlayheadOnOverlay();
 
@@ -273,6 +301,7 @@ function animLoop(ts) {
   syncBgVideo(playhead);   // sincronizar video de fondo
   renderScene();
   syncAudioToPlayhead();
+  syncVideoTracksToPlayhead();   // sincronizar pistas de video del timeline
   _drawPlayheadOnOverlay();  // solo el overlay — no redibuja regla ni tracks
 
   if (Math.floor(playhead * 10) % 10 === 0) {

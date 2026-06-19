@@ -51,6 +51,15 @@ function idleLoop(ts) {
         hasMotion = true;
       }
     });
+
+    // Bug fix: si hay un video de fondo cargado pero su frame todavía no está
+    // listo para drawImage (readyState < 2), forzar reintentos de render hasta
+    // que lo esté. Sin esto, si el primer renderScene() de onloadeddata corría
+    // antes de que el navegador tuviera el frame decodificado, el canvas quedaba
+    // en negro para siempre porque hasMotion y sceneDirty volvían a false.
+    const bgVideoNotReady = bgVideo && bgVideo.readyState < 2;
+    if (bgVideoNotReady) hasMotion = true;  // reutiliza la rama de render de abajo
+
     // Render: solo si hay movimiento real o dirty flag pendiente
     if (hasMotion || sceneDirty) {
       if (sceneDirty && !hasMotion) {

@@ -8,11 +8,37 @@ function renderScene() {
   const W = cv.width / dpr, H = cv.height / dpr;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.clearRect(0, 0, W, H);
+  // Bug fix: el clearRect ya NO se hace aquí incondicionalmente.
+  // Antes borraba todo el canvas siempre, incluso cuando el fondo de video
+  // no tenía un frame nuevo listo (readyState<2 transitorio) — dejando el
+  // canvas en blanco/gris por un frame y causando el parpadeo reportado.
+  // Ahora cada rama de fondo decide si necesita limpiar antes de redibujar.
 
   // Fondo — dibujar a dimensión de canvas CSS (destino correcto)
+  // Bug fix: bgVideo.readyState puede oscilar momentáneamente por debajo de 2
+  // incluso en un video pausado y funcionando (el navegador gestiona buffers
+  // de decodificación internamente). Antes, cualquier caída transitoria hacía
+  // que el código cayera al fondo gris de "sin contenido", causando el parpadeo
+  // reportado cada vez que el readyState fluctuaba.
+  // Fix: cachear el último frame válido del video en un canvas offscreen y
+  // reutilizar esa copia cuando el <video> en vivo no tiene un frame listo.
+  // Esto permite seguir haciendo clearRect normal cada frame (necesario para
+  // que personajes y media se redibujen bien en sus posiciones nuevas) sin
+  // nunca exponer el fondo gris de "sin contenido" una vez que el video cargó.
+  ctx.clearRect(0, 0, W, H);
   if (bgVideo && bgVideo.readyState >= 2) {
+    if (!bgVideo._frameCache) bgVideo._frameCache = document.createElement('canvas');
+    const fc = bgVideo._frameCache;
+    if (fc.width !== bgVideo.videoWidth || fc.height !== bgVideo.videoHeight) {
+      fc.width  = bgVideo.videoWidth  || 1;
+      fc.height = bgVideo.videoHeight || 1;
+    }
+    fc.getContext('2d').drawImage(bgVideo, 0, 0, fc.width, fc.height);
     ctx.drawImage(bgVideo, 0, 0, W, H);
+  } else if (bgVideo && bgVideo._frameCache) {
+    // Frame en vivo momentáneamente no disponible — usar la última copia
+    // válida en vez del fondo gris, evitando el flash.
+    ctx.drawImage(bgVideo._frameCache, 0, 0, W, H);
   } else if (bgImage) {
     ctx.drawImage(bgImage, 0, 0, W, H);
   } else {
@@ -27,6 +53,12 @@ function renderScene() {
       ctx.stroke();
     }
   }
+
+  // Video de pista (timeline) activo en el playhead actual — se dibuja
+  // SIEMPRE como fondo completo, tapando al fondo de escena (bgVideo/bgImage)
+  // mientras su bloque esté activo. A diferencia del fondo de escena, este
+  // se elige por bloque/tiempo, no es estático para toda la duración.
+  _drawActiveVideoTrackBackground(ctx, W, H);
 
   // Render en orden de capas (layerStack define el z-order)
   // Si layerStack está vacío usamos el orden legacy (chars → media)
@@ -88,78 +120,175 @@ function normalizeKFs(kfs) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// evalAnimAt — interpola keyframes de animación custom (igual que
-// KeyframeSystem.evalAt del rig: smoothstep entre frames adyacentes)
+// evalAnimAt — interpola keyframes de animación custom con
+// Catmull-Rom (C1 continuo) para ángulos/posición y smoothstep
+// para parámetros de movimiento (speed, bob, tilt).
+// Idéntico al algoritmo de KeyframeSystem.evalAt del rig.
+//
+// MODO LOOP vs NO-LOOP:
+//   Si primer y último KF son prácticamente iguales (diff < 1.5°/px)
+//   → se tratan como ciclo cerrado (walk, run, idle): wrap para
+//     tangentes suaves en los extremos.
+//   Si los extremos difieren → animación de A→B (jump, etc.):
+//     tangentes clamped en bordes para evitar el "vaivén" inicial
+//     y final.
+//
 // kfs: array de { t, uarm_r, farm_r, thigh_r, shin_r, ... }
 // tNorm: valor normalizado 0..1 dentro del ciclo
 // ─────────────────────────────────────────────────────────────
+
+// Catmull-Rom hermite cúbico con parametrización no uniforme.
+// Interpola entre p1 y p2 usando tangentes calculadas desde los
+// vecinos p0 y p3. h ∈ [0,1] es el parámetro local en el segmento.
+function _crVal(p0, p1, p2, p3, h, dt01, dt12, dt23) {
+  const m1 = dt12 * (p2 - p0) / Math.max(dt01 + dt12, 0.0001);
+  const m2 = dt12 * (p3 - p1) / Math.max(dt12 + dt23, 0.0001);
+  const h2 = h * h, h3 = h2 * h;
+  return (2*h3 - 3*h2 + 1)*p1 + (h3 - 2*h2 + h)*m1 + (-2*h3 + 3*h2)*p2 + (h3 - h2)*m2;
+}
+
+// Campos interpolados con Catmull-Rom (posición y ángulos)
+const _EA_CR = ['uarm_r','uarm_l','farm_r','farm_l','thigh_r','thigh_l',
+                'shin_r','shin_l','torso','head','px','py','rot'];
+// Campos interpolados con smoothstep (parámetros de movimiento)
+const _EA_SS = ['speed','bob','tilt'];
+
 function evalAnimAt(kfs, tNorm) {
   if (!kfs || !kfs.length) return null;
   if (kfs.length === 1) return { ...kfs[0] };
+
   const sorted = [...kfs].sort((a, b) => a.t - b.t);
-  if (tNorm <= sorted[0].t) return { ...sorted[0] };
-  if (tNorm >= sorted[sorted.length - 1].t) return { ...sorted[sorted.length - 1] };
-  let a = sorted[0], b = sorted[1];
-  for (let i = 0; i < sorted.length - 1; i++) {
-    if (tNorm >= sorted[i].t && tNorm <= sorted[i + 1].t) { a = sorted[i]; b = sorted[i + 1]; break; }
+  const first  = sorted[0];
+  const last   = sorted[sorted.length - 1];
+
+  // Detectar si la animación es un loop real comparando primer y último KF.
+  // Si la diferencia máxima en cualquier campo CR es < umbral → es loop.
+  const LOOP_THRESHOLD = 1.5; // grados / px
+  let maxDiff = 0;
+  for (const key of _EA_CR) {
+    const d = Math.abs((first[key] ?? 0) - (last[key] ?? 0));
+    if (d > maxDiff) maxDiff = d;
   }
-  const tRaw = (tNorm - a.t) / Math.max(b.t - a.t, 0.0001);
-  const alpha = tRaw * tRaw * (3 - 2 * tRaw); // smoothstep
-  const lerp = (x, y, def = 0) => ((x ?? def) + ((y ?? def) - (x ?? def)) * alpha);
-  return {
-    speed:   lerp(a.speed,   b.speed,   2.2),
-    bob:     lerp(a.bob,     b.bob,     0),
-    tilt:    lerp(a.tilt,    b.tilt,    0),
-    head:    lerp(a.head,    b.head,    0),
-    uarm_r:  lerp(a.uarm_r,  b.uarm_r,  0),
-    uarm_l:  lerp(a.uarm_l,  b.uarm_l,  0),
-    farm_r:  lerp(a.farm_r,  b.farm_r,  0),
-    farm_l:  lerp(a.farm_l,  b.farm_l,  0),
-    thigh_r: lerp(a.thigh_r, b.thigh_r, 0),
-    thigh_l: lerp(a.thigh_l, b.thigh_l, 0),
-    shin_r:  lerp(a.shin_r,  b.shin_r,  0),
-    shin_l:  lerp(a.shin_l,  b.shin_l,  0),
-    torso:   lerp(a.torso,   b.torso,   0),
-    px:      lerp(a.px,      b.px,      0),
-    py:      lerp(a.py,      b.py,      0),
-    rot:     lerp(a.rot,     b.rot,     0),
+  const isLoop = maxDiff < LOOP_THRESHOLD;
+
+  // Clamping en extremos
+  if (tNorm <= first.t) return { ...first };
+  if (!isLoop && tNorm >= last.t) return { ...last };
+
+  // Localizar segmento activo [segI, segI+1]
+  let segI = sorted.length - 1; // segmento de cierre (solo en modo loop)
+  for (let i = 0; i < sorted.length - 1; i++) {
+    if (tNorm >= sorted[i].t && tNorm <= sorted[i + 1].t) { segI = i; break; }
+  }
+
+  const kA = sorted[segI];
+  const kB = isLoop
+    ? (segI + 1 < sorted.length ? sorted[segI + 1] : first)
+    : sorted[Math.min(segI + 1, sorted.length - 1)];
+
+  // Vecinos para tangentes: wrap en loop, clamp en no-loop
+  const kPrev = segI > 0
+    ? sorted[segI - 1]
+    : (isLoop ? last : kA);          // clamp → tangente inicial = 0
+
+  const kNextIdx = segI + 2;
+  const kNext = kNextIdx < sorted.length
+    ? sorted[kNextIdx]
+    : (isLoop
+        ? (segI + 1 < sorted.length ? first : sorted[0])
+        : kB);                        // clamp → tangente final = 0
+
+  // Duraciones de segmentos (para tangentes no uniformes)
+  const tB     = isLoop ? (segI + 1 < sorted.length ? kB.t : 1.0) : kB.t;
+  const tPrev  = segI > 0
+    ? kA.t - kPrev.t
+    : (isLoop ? kA.t - (last.t - 1.0) : 0.0001);
+  const dt01   = Math.max(tPrev, 0.0001);
+  const dt12   = Math.max(tB - kA.t, 0.0001);
+  const tNextT = kNextIdx < sorted.length
+    ? kNext.t
+    : (isLoop ? first.t + 1.0 : tB + dt12);
+  const dt23   = Math.max(tNextT - tB, 0.0001);
+
+  // Parámetro local h ∈ [0,1] dentro del segmento
+  const h   = (tNorm - kA.t) / dt12;
+  const hss = h * h * (3 - 2 * h); // smoothstep para campos SS
+
+  const lerpSS = (key, def = 0) => {
+    const va = kA[key] ?? def, vb = kB[key] ?? def;
+    return va + (vb - va) * hss;
   };
+  const lerpCR = (key, def = 0) => _crVal(
+    kPrev[key] ?? def, kA[key] ?? def, kB[key] ?? def, kNext[key] ?? def,
+    h, dt01, dt12, dt23
+  );
+
+  const out = {};
+  _EA_SS.forEach(k => { out[k] = lerpSS(k, k === 'speed' ? 2.2 : 0); });
+  _EA_CR.forEach(k => { out[k] = lerpCR(k, 0); });
+  return out;
 }
 
 function calcRootMotion(ch, active, prog, sx, sy) {
-  const canvasDx = active.destX - sx;
-  const canvasDy = active.destY - sy;
-  
+  const endX = active.destX ?? sx;
+  const endY = active.destY ?? sy;
+
   if (ch.animState && ch.animState.keyframes && ch.animState.keyframes.length >= 2) {
     const kfs = ch.animState.keyframes;
-    
-    // Sincronizar el offset espacial con el mismo tiempo normalizado (tNorm) que usan las extremidades
-    const p = ch.animState.params || {};
-    let speed;
-    if (active.animMode === 'reps') {
-      speed = (active.animReps ?? 1.0) / (active.dur ?? 1.0);
-    } else {
-      speed = active.animSpeed ?? p.speed ?? 2.2;
-    }
-    const tNorm = (ch.animState.t * speed) % 1.0;
-    
-    const curKf = evalAnimAt(kfs, tNorm);
-    
-    if (curKf && curKf.px != null) {
-      // "Coordenadas móviles" (el eje 0,0) que se desplazan sobre el vector del canvas
-      const movingOriginX = sx + canvasDx * prog;
-      const movingOriginY = sy + canvasDy * prog;
-      
-      // Aplicar las coordenadas nativas de la animación como offset puro
-      return { 
-        rx: movingOriginX + curKf.px, 
-        ry: movingOriginY + curKf.py 
-      };
+    const sorted = [...kfs].sort((a, b) => a.t - b.t);
+    const hasPxPy = sorted.some(k => k.px != null);
+
+    if (hasPxPy) {
+      // Conversion de escala rig -> escena:
+      // px/py fueron grabados en el canvas del rig (CH=640, baseH = 640*0.38 = 243.2px).
+      // La escena dibuja el personaje con baseH=80px (hardcoded en drawCharacter).
+      // El factor correcto es (SCENE_BASE_H * offsetScale) / RIG_BASE_H,
+      // el mismo ratio que hay entre tScale_scene y tScale_rig.
+      //
+      // FIX: usar active._offsetScale (la escala del personaje CONGELADA en el
+      // momento de crear el bloque) en lugar de ch.scale (la escala ACTUAL).
+      // Sin esto, cambiar el tamaño del personaje después de configurar la
+      // trayectoria desincroniza el offset de animación de la distancia
+      // start→destino marcada en el canvas (que es fija en píxeles de pantalla):
+      // personaje agrandado después → offset crece y domina sobre la trayectoria
+      // fija (el personaje "no se desplaza", solo tiembla en el offset);
+      // personaje achicado después → offset se reduce más que el cuerpo visual,
+      // percibiéndose como saltos erráticos relativos a su tamaño.
+      // Bloques viejos (sin _offsetScale guardado) caen en ch.scale como antes.
+      const baseScale    = active._offsetScale ?? (ch.scale || 1.0);
+      const RIG_BASE_H   = 640 * 0.38;   // 243.2px - FKEngine en engine.js
+      const SCENE_BASE_H = 80;            // drawCharacter en render.js
+      const pxScale = (SCENE_BASE_H * baseScale) / RIG_BASE_H;
+
+      // Ancla en el primer keyframe (t=0): referencia cero del offset.
+      const anchorPx = sorted[0].px ?? 0;
+      const anchorPy = sorted[0].py ?? 0;
+
+      const p = ch.animState.params || {};
+      let speed;
+      if (active.animMode === 'reps') {
+        speed = (active.animReps ?? 1.0) / (active.dur ?? 1.0);
+      } else {
+        speed = active.animSpeed ?? p.speed ?? 2.2;
+      }
+      const tNorm = (ch.animState.t * speed) % 1.0;
+      const curKf = evalAnimAt(sorted, tNorm);
+
+      if (curKf && curKf.px != null) {
+        const trajX = sx + (endX - sx) * prog;
+        const trajY = sy + (endY - sy) * prog;
+
+        // Offset relativo al ancla, escalado al tamano del personaje en escena
+        const offX = (curKf.px - anchorPx) * pxScale;
+        const offY = (curKf.py - anchorPy) * pxScale;
+
+        return { rx: trajX + offX, ry: trajY + offY };
+      }
     }
   }
-  
-  // Fallback a interpolación puramente lineal
-  return { rx: sx + canvasDx * prog, ry: sy + canvasDy * prog };
+
+  // Fallback: interpolacion lineal pura (sin keyframes px/py)
+  return { rx: sx + (endX - sx) * prog, ry: sy + (endY - sy) * prog };
 }
 
 
@@ -170,17 +299,7 @@ function calcRootMotion(ch, active, prog, sx, sy) {
 
 // WebGL habilitado por defecto — usar el botón en la UI para cambiar.
 
-// ─────────────────────────────────────────────────────────────
-// calcRootMotion — interpola posición entre inicio y destino
-// ─────────────────────────────────────────────────────────────
-function calcRootMotion(char, block, progress, startX, startY) {
-  const endX = block.destX ?? startX;
-  const endY = block.destY ?? startY;
-  return {
-    rx: startX + (endX - startX) * progress,
-    ry: startY + (endY - startY) * progress,
-  };
-}
+
 
 // ─────────────────────────────────────────────────────────────
 // updateBlockProps — sincroniza el panel con el bloque seleccionado.
@@ -252,6 +371,18 @@ function getHeadFrameImage(char, t) {
   return slots[frameIdx]?.img ?? slots[0]?.img ?? null;
 }
 
+// ── Helper: resuelve la cantidad de bob para un personaje en el frame actual ──
+// Prioridad: bloque activo (null=AUTO→char, true=ON, false=OFF) → personaje → default.
+function _resolveBob(char, activeBlk, defaultBob) {
+  const blState  = activeBlk?.bobEnabled;   // null | true | false
+  const blHeight = activeBlk?.bobHeight;
+  if (blState === false) return 0;           // bloque fuerza OFF
+  if (blState === true)  return blHeight != null ? blHeight : defaultBob;  // bloque fuerza ON
+  // AUTO (null/undefined): usa configuración del personaje
+  if (char.bobEnabled === false) return 0;
+  return char.bobHeight != null ? char.bobHeight : defaultBob;
+}
+
 function drawCharacter(ctx, char, ci, selected) {
 
   try {
@@ -286,10 +417,11 @@ function drawCharacter(ctx, char, ci, selected) {
       // Animación custom con keyframes: interpolar igual que el rig
       // Obtener velocidad: primero por bloque (si existe), sino global del personaje
       let speed = p.speed ?? 2.2;
+      let activeBlk = null;   // hoisted — accesible fuera del if para _resolveBob
       if (ci >= 0) {
         const track = tlTracks[ci];
         if (track) {
-          const activeBlk = track.blocks.find(b => playhead >= b.start && playhead < b.start + b.dur);
+          activeBlk = track.blocks.find(b => playhead >= b.start && playhead < b.start + b.dur);
           if (activeBlk) {
             if (activeBlk.animMode === 'reps') {
               speed = (activeBlk.animReps ?? 1.0) / (activeBlk.dur ?? 1.0);
@@ -303,13 +435,10 @@ function drawCharacter(ctx, char, ci, selected) {
       const tNorm = (t * speed) % 1.0;
       const kf = evalAnimAt(sorted, tNorm);
 
-      // Bob: usar el valor interpolado del keyframe directamente.
-      // kf.bob=0 significa que el usuario no quiere bob en esa pose.
-      // NO usar p.bob como fallback: podría tener un valor distinto del kf.
+      // Bob: bloque activo tiene prioridad; null=AUTO usa config del personaje.
+      // kf.bob=0 significa sin bob en esa pose → se respeta en modo AUTO.
       const kfBob = kf.bob ?? 0;
-      const bobAmt = (char.bobEnabled !== false)
-        ? (char.bobHeight != null ? char.bobHeight : kfBob)
-        : 0;
+      const bobAmt = _resolveBob(char, activeBlk, kfBob);
       const phase = t * (kf.speed ?? speed) * 2 * Math.PI;
       bobOffset = -((1 - Math.cos(phase)) / 2) * bobAmt;
 
@@ -330,10 +459,11 @@ function drawCharacter(ctx, char, ci, selected) {
     } else {
       // Animación built-in o sin keyframes: cálculo procedural original
       let procSpeed = p.speed ?? 1;
+      let activeBlk = null;   // accesible fuera del if para _resolveBob
       if (ci >= 0) {
         const track = tlTracks[ci];
         if (track) {
-          const activeBlk = track.blocks.find(b => playhead >= b.start && playhead < b.start + b.dur);
+          activeBlk = track.blocks.find(b => playhead >= b.start && playhead < b.start + b.dur);
           if (activeBlk) {
             if (activeBlk.animMode === 'reps') {
               procSpeed = (activeBlk.animReps ?? 1.0) / (activeBlk.dur ?? 1.0);
@@ -377,9 +507,8 @@ function drawCharacter(ctx, char, ci, selected) {
         headAng = Math.sin(phase * .5) * (p.head ?? 0);
       }
 
-      const bobAmt = (char.bobEnabled !== false)
-        ? (char.bobHeight != null ? char.bobHeight : (p.bob ?? 0))
-        : 0;
+      // Bob: bloque activo tiene prioridad sobre configuración del personaje.
+      const bobAmt = _resolveBob(char, activeBlk, p.bob ?? 0);
       bobOffset = -((1 - Math.cos(phase)) / 2) * bobAmt;
 
       const hasParts = p.uarm_r != null;
@@ -441,7 +570,7 @@ function drawCharacter(ctx, char, ci, selected) {
       }
 
       const cx = char.x;
-      const cy = char.y + bobOffset;
+      const cy = char.y + bobOffset * baseScale;
 
       const ts = torso;
       const tsc = ts.scale || 1.0;

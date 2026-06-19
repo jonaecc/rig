@@ -64,53 +64,134 @@ const KeyframeSystem = (() => {
   function getKeyframes()    { return _store[_current] || []; }
   function setKeyframes(kfs) { _store[_current] = kfs; }
 
+  // ── Catmull-Rom spline helper ────────────────────────────────────────────────
+  // Interpola entre p1 y p2 usando las tangentes calculadas desde los vecinos
+  // p0 (antes de p1) y p3 (despues de p2).
+  // h es el parametro local en [0,1] dentro del segmento [p1, p2].
+  // dt01/dt12/dt23: duraciones de los segmentos vecinos (para tangentes no uniformes).
+  // El resultado tiene continuidad C1: velocidad continua al atravesar cada keyframe.
+  function _catmullRomVal(p0, p1, p2, p3, h, dt01, dt12, dt23) {
+    // Tangentes de Catmull-Rom con parametrizacion no uniforme (chord-length):
+    // m1 = 0.5 * ((p2-p0) / (dt01+dt12))  * 2   => simplificado como (p2-p0)/(dt01+dt12)
+    // m2 = 0.5 * ((p3-p1) / (dt12+dt23))  * 2
+    // Escalar al intervalo dt12 para que la velocidad sea en unidades correctas
+    const m1 = dt12 * (p2 - p0) / Math.max(dt01 + dt12, 0.0001);
+    const m2 = dt12 * (p3 - p1) / Math.max(dt12 + dt23, 0.0001);
+    // Polinomio de Hermite cubico en h
+    const h2 = h * h, h3 = h2 * h;
+    return (2*h3 - 3*h2 + 1)*p1 + (h3 - 2*h2 + h)*m1 + (-2*h3 + 3*h2)*p2 + (h3 - h2)*m2;
+  }
+
+  // Campos que se interpolan con Catmull-Rom (posicion y angulos).
+  // speed/bob/tilt se interpolan con smoothstep: no queremos que aceleren
+  // bruscamente solo porque el keyframe siguiente tiene distinto valor.
+  const _CR_FIELDS = ['uarm_r','uarm_l','farm_r','farm_l','thigh_r','thigh_l',
+                      'shin_r','shin_l','torso','head','px','py','rot',
+                      'arm','elbow','leg','knee'];
+  const _SS_FIELDS = ['speed','bob','tilt'];
+
+  // evalAt con interpolacion Catmull-Rom para angulos/posicion y
+  // smoothstep para parametros de movimiento (speed, bob, tilt).
+  // El resultado es C1-continuo: sin paradas bruscas al pasar por keyframes.
+  //
+  // MODO LOOP vs NO-LOOP:
+  //   Si la animacion es un ciclo real (primer y ultimo KF son practicamente
+  //   identicos en todos los campos CR, diferencia < 1 grado/px), se usan
+  //   fantasmas con wrap para que el loop sea suave (walk, run, idle, etc.).
+  //   Si los extremos son distintos (jump, un movimiento de A→B), se usan
+  //   tangentes clamped en los bordes: la tangente del primer KF apunta solo
+  //   hacia el segundo, y la del ultimo solo hacia el penultimo. Esto evita
+  //   el "vaiven" al inicio y final de animaciones no ciclicas.
   function evalAt(t) {
     const kfs = getKeyframes();
     if (!kfs.length) return {};
     if (kfs.length === 1) return { ...kfs[0] };
-    const sorted = [...kfs].sort((a,b) => a.t - b.t);
-    const first = sorted[0], last = sorted[sorted.length-1];
 
-    // Segmento de loop: del último keyframe de vuelta al primero.
-    // Cubre el rango [last.t, 1.0) → se interpola hacia first en t=1.0.
-    if (t >= last.t) {
-      const segDur = Math.max(1.0 - last.t, 0.001);
-      const tRaw   = (t - last.t) / segDur;
-      const alpha  = tRaw * tRaw * (3 - 2 * tRaw);
-      const lerp   = (x, y, def=0) => ((x??def) + ((y??def)-(x??def))*alpha);
-      return {
-        speed:lerp(last.speed,first.speed,2.2), bob:lerp(last.bob,first.bob,0),
-        tilt:lerp(last.tilt,first.tilt,0), arm:lerp(last.arm,first.arm,0), elbow:lerp(last.elbow,first.elbow,20),
-        leg:lerp(last.leg,first.leg,0), knee:lerp(last.knee,first.knee,25), head:lerp(last.head,first.head,0),
-        uarm_r:lerp(last.uarm_r,first.uarm_r), uarm_l:lerp(last.uarm_l,first.uarm_l),
-        farm_r:lerp(last.farm_r,first.farm_r), farm_l:lerp(last.farm_l,first.farm_l),
-        thigh_r:lerp(last.thigh_r,first.thigh_r), thigh_l:lerp(last.thigh_l,first.thigh_l),
-        shin_r:lerp(last.shin_r,first.shin_r), shin_l:lerp(last.shin_l,first.shin_l),
-        torso:lerp(last.torso,first.torso), px:lerp(last.px,first.px,0), py:lerp(last.py,first.py,0), rot:lerp(last.rot,first.rot,0),
-      };
+    const sorted = [...kfs].sort((a, b) => a.t - b.t);
+    const first  = sorted[0];
+    const last   = sorted[sorted.length - 1];
+
+    // Detectar si la animacion es un loop real comparando primer y ultimo KF.
+    // Si la diferencia maxima en cualquier campo CR es < umbral → es loop.
+    const LOOP_THRESHOLD = 1.5; // grados / px
+    let maxDiff = 0;
+    for (const key of _CR_FIELDS) {
+      const va = first[key] ?? 0, vb = last[key] ?? 0;
+      const d = Math.abs(va - vb);
+      if (d > maxDiff) maxDiff = d;
     }
+    const isLoop = maxDiff < LOOP_THRESHOLD;
 
+    // Clamping: antes del primer kf o despues del ultimo
     if (t <= first.t) return { ...first };
-    let a = sorted[0], b = sorted[1];
-    for (let i = 0; i < sorted.length-1; i++) {
-      if (t >= sorted[i].t && t <= sorted[i+1].t) { a=sorted[i]; b=sorted[i+1]; break; }
+    if (!isLoop && t >= last.t) return { ...last };
+
+    // Indice del segmento: encontrar [i, i+1] que contiene t
+    // En modo loop, el segmento de cierre [last.t, 1.0] usa i = length-1
+    let segI = sorted.length - 1; // segmento de cierre por defecto (loop)
+    for (let i = 0; i < sorted.length - 1; i++) {
+      if (t >= sorted[i].t && t <= sorted[i + 1].t) { segI = i; break; }
     }
-    // Smoothstep easing (ease-in/out) en lugar de lerp lineal
-    // Elimina el inicio/final brusco que hace que el movimiento
-    // se sienta mecánico en articulaciones largas
-    const tRaw   = (t - a.t) / (b.t - a.t);
-    const alpha  = tRaw * tRaw * (3 - 2 * tRaw);   // smoothstep
-    const lerp   = (x, y, def=0) => ((x??def) + ((y??def)-(x??def))*alpha);
-    return {
-      speed:lerp(a.speed,b.speed,2.2), bob:lerp(a.bob,b.bob,0),
-      tilt:lerp(a.tilt,b.tilt,0), arm:lerp(a.arm,b.arm,0), elbow:lerp(a.elbow,b.elbow,20),
-      leg:lerp(a.leg,b.leg,0), knee:lerp(a.knee,b.knee,25), head:lerp(a.head,b.head,0),
-      uarm_r:lerp(a.uarm_r,b.uarm_r), uarm_l:lerp(a.uarm_l,b.uarm_l),
-      farm_r:lerp(a.farm_r,b.farm_r), farm_l:lerp(a.farm_l,b.farm_l),
-      thigh_r:lerp(a.thigh_r,b.thigh_r), thigh_l:lerp(a.thigh_l,b.thigh_l),
-      shin_r:lerp(a.shin_r,b.shin_r), shin_l:lerp(a.shin_l,b.shin_l),
-      torso:lerp(a.torso,b.torso), px:lerp(a.px,b.px,0), py:lerp(a.py,b.py,0), rot:lerp(a.rot,b.rot,0),
+
+    // Keyframes del segmento activo y sus vecinos para tangentes
+    const kA = sorted[segI];
+    const kB = isLoop
+      ? (segI + 1 < sorted.length ? sorted[segI + 1] : first)
+      : sorted[Math.min(segI + 1, sorted.length - 1)];
+
+    // Vecinos para calcular tangentes.
+    // En modo loop: wrap alrededor. En modo no-loop: clamp al extremo.
+    const kPrev = segI > 0
+      ? sorted[segI - 1]
+      : (isLoop ? last : kA); // clamp: tangente inicial = 0 en esa direccion
+
+    const kNextIdx = segI + 2;
+    const kNext = kNextIdx < sorted.length
+      ? sorted[kNextIdx]
+      : (isLoop
+          ? (segI + 1 < sorted.length ? first : sorted[0])
+          : kB); // clamp: tangente final = 0 en esa direccion
+
+    // Duraciones de segmentos para tangentes no uniformes
+    const tB   = isLoop
+      ? (segI + 1 < sorted.length ? kB.t : 1.0)
+      : kB.t;
+    const tPrev = segI > 0
+      ? kA.t - kPrev.t
+      : (isLoop ? kA.t - (last.t - 1.0) : 0.0001);
+    const dt01  = Math.max(tPrev, 0.0001);
+    const dt12  = Math.max(tB - kA.t, 0.0001);
+    const tNextT = kNextIdx < sorted.length
+      ? kNext.t
+      : (isLoop ? first.t + 1.0 : tB + dt12);
+    const dt23  = Math.max(tNextT - tB, 0.0001);
+
+    // Parametro local h en [0, 1] dentro del segmento
+    const h = (t - kA.t) / dt12;
+
+    // Smoothstep solo para los campos de control de movimiento
+    const hss  = h * h * (3 - 2 * h);
+    const lerpSS = (key, def = 0) => {
+      const va = kA[key] ?? def, vb = kB[key] ?? def;
+      return va + (vb - va) * hss;
     };
+
+    // Catmull-Rom para angulos y posicion
+    const lerpCR = (key, def = 0) => _catmullRomVal(
+      kPrev[key] ?? def, kA[key] ?? def, kB[key] ?? def, kNext[key] ?? def,
+      h, dt01, dt12, dt23
+    );
+
+    const defaults = {
+      speed:2.2, bob:0, tilt:0, arm:0, elbow:20, leg:0, knee:25, head:0,
+      uarm_r:0, uarm_l:0, farm_r:0, farm_l:0, thigh_r:0, thigh_l:0,
+      shin_r:0, shin_l:0, torso:0, px:0, py:0, rot:0,
+    };
+
+    const out = {};
+    _SS_FIELDS.forEach(k => { out[k] = lerpSS(k, defaults[k]); });
+    _CR_FIELDS.forEach(k => { out[k] = lerpCR(k, defaults[k]); });
+    return out;
   }
 
   function setPreset(name) {
@@ -729,52 +810,90 @@ const ImportedAnimEditor = (() => {
     _lastTS = null;
   }
 
+  // Misma logica Catmull-Rom que KeyframeSystem.evalAt, pero
+  // operando sobre el array de frames pasado como argumento (en lugar
+  // de leerlos del store global). Reutiliza _catmullRomVal del outer scope.
+  // Incluye la misma deteccion de loop/no-loop para evitar vaiven en
+  // animaciones que empiezan y terminan en posiciones distintas (e.g. jump).
+  const _IMP_CR_FIELDS = ['uarm_r','uarm_l','farm_r','farm_l','thigh_r','thigh_l',
+                           'shin_r','shin_l','torso','head','px','py','rot'];
   function _evalAt(t, kfs) {
     if (!kfs.length) return {};
     if (kfs.length === 1) return { ...kfs[0] };
     const sorted = [...kfs].sort((a, b) => a.t - b.t);
-    const first = sorted[0];
-    const last = sorted[sorted.length - 1];
+    const first  = sorted[0];
+    const last   = sorted[sorted.length - 1];
+
+    // Detectar si la animacion es un loop real
+    const LOOP_THRESHOLD = 1.5;
+    let maxDiff = 0;
+    for (const key of _IMP_CR_FIELDS) {
+      const d = Math.abs((first[key] ?? 0) - (last[key] ?? 0));
+      if (d > maxDiff) maxDiff = d;
+    }
+    const isLoop = maxDiff < LOOP_THRESHOLD;
 
     if (t <= first.t) return { ...first };
+    if (!isLoop && t >= last.t) return { ...last };
 
-    let segA, segB, tLocal;
-    if (t >= last.t) {
-      segA = last;
-      segB = first;
-      tLocal = (t - last.t) / Math.max(1.0 - last.t, 0.001);
-    } else {
-      segA = sorted[0];
-      segB = sorted[1];
-      for (let i = 0; i < sorted.length - 1; i++) {
-        if (t >= sorted[i].t && t <= sorted[i + 1].t) {
-          segA = sorted[i];
-          segB = sorted[i + 1];
-          break;
-        }
-      }
-      tLocal = (t - segA.t) / Math.max(segB.t - segA.t, 0.001);
+    let segI = sorted.length - 1;
+    for (let i = 0; i < sorted.length - 1; i++) {
+      if (t >= sorted[i].t && t <= sorted[i + 1].t) { segI = i; break; }
     }
 
-    const alpha = tLocal * tLocal * (3 - 2 * tLocal);
-    const lp = (key, def = 0) => ((segA[key] ?? def) + ((segB[key] ?? def) - (segA[key] ?? def)) * alpha);
+    const kA   = sorted[segI];
+    const kB   = isLoop
+      ? (segI + 1 < sorted.length ? sorted[segI + 1] : first)
+      : sorted[Math.min(segI + 1, sorted.length - 1)];
+
+    const kPrev = segI > 0
+      ? sorted[segI - 1]
+      : (isLoop ? last : kA);
+
+    const kNextIdx = segI + 2;
+    const kNext = kNextIdx < sorted.length
+      ? sorted[kNextIdx]
+      : (isLoop ? (segI + 1 < sorted.length ? first : sorted[0]) : kB);
+
+    const tB   = isLoop ? (segI + 1 < sorted.length ? kB.t : 1.0) : kB.t;
+    const tPrev = segI > 0
+      ? kA.t - kPrev.t
+      : (isLoop ? kA.t - (last.t - 1.0) : 0.0001);
+    const dt01 = Math.max(tPrev, 0.0001);
+    const dt12 = Math.max(tB - kA.t, 0.0001);
+    const tNextT = kNextIdx < sorted.length
+      ? kNext.t
+      : (isLoop ? first.t + 1.0 : tB + dt12);
+    const dt23  = Math.max(tNextT - tB, 0.0001);
+    const h     = (t - kA.t) / dt12;
+
+    const hss  = h * h * (3 - 2 * h);
+    const lerpSS = (key, def = 0) => {
+      const va = kA[key] ?? def, vb = kB[key] ?? def;
+      return va + (vb - va) * hss;
+    };
+    const lerpCR = (key, def = 0) => _catmullRomVal(
+      kPrev[key] ?? def, kA[key] ?? def, kB[key] ?? def, kNext[key] ?? def,
+      h, dt01, dt12, dt23
+    );
 
     return {
-      speed:   lp('speed',   2.2),
-      bob:     lp('bob',     0),
-      torso:   lp('torso',   0),
-      head:    lp('head',    0),
-      px:      lp('px',      0),
-      py:      lp('py',      0),
-      rot:     lp('rot',     0),
-      uarm_r:  lp('uarm_r',  0),
-      uarm_l:  lp('uarm_l',  0),
-      farm_r:  lp('farm_r',  0),
-      farm_l:  lp('farm_l',  0),
-      thigh_r: lp('thigh_r', 0),
-      thigh_l: lp('thigh_l', 0),
-      shin_r:  lp('shin_r',  0),
-      shin_l:  lp('shin_l',  0),
+      speed:   lerpSS('speed',   2.2),
+      bob:     lerpSS('bob',     0),
+      tilt:    lerpSS('tilt',    0),
+      torso:   lerpCR('torso',   0),
+      head:    lerpCR('head',    0),
+      px:      lerpCR('px',      0),
+      py:      lerpCR('py',      0),
+      rot:     lerpCR('rot',     0),
+      uarm_r:  lerpCR('uarm_r',  0),
+      uarm_l:  lerpCR('uarm_l',  0),
+      farm_r:  lerpCR('farm_r',  0),
+      farm_l:  lerpCR('farm_l',  0),
+      thigh_r: lerpCR('thigh_r', 0),
+      thigh_l: lerpCR('thigh_l', 0),
+      shin_r:  lerpCR('shin_r',  0),
+      shin_l:  lerpCR('shin_l',  0),
     };
   }
 

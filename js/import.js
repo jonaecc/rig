@@ -23,11 +23,48 @@ async function validateFile(file, type) {
   }
 
   if (type === 'video') {
-    const buf  = await file.slice(0, 12).arrayBuffer();
+    // Bug fix: el check anterior asumía que el box 'ftyp' siempre está en el
+    // offset fijo [4..7], lo que es cierto para la mayoría de MP4 pero falla con:
+    //   - Archivos que tienen un box 'wide' (8 bytes) antes del ftyp (encoders de Apple)
+    //   - MP4s con 'free' o 'skip' como primer box (streaming-first sin faststart)
+    // Fix: leer suficientes bytes para parsear el primer box del container ISO BMFF
+    // y buscar 'ftyp' en su tipo, independientemente del offset.
+    // Para WEBM y OGG los magic bytes están al inicio fijo, sin boxes — no cambia.
+    const buf  = await file.slice(0, 32).arrayBuffer();
     const b    = new Uint8Array(buf);
-    const isMp4  = b[4]===0x66&&b[5]===0x74&&b[6]===0x79&&b[7]===0x70;
-    const isWebm = b[0]===0x1A&&b[1]===0x45&&b[2]===0xDF&&b[3]===0xA3;
-    const isOgg  = b[0]===0x4F&&b[1]===0x67&&b[2]===0x67&&b[3]===0x53;
+
+    // WEBM: EBML magic bytes fijos al inicio
+    const isWebm = b[0]===0x1A && b[1]===0x45 && b[2]===0xDF && b[3]===0xA3;
+    // OGG: "OggS" magic bytes fijos al inicio
+    const isOgg  = b[0]===0x4F && b[1]===0x67 && b[2]===0x67 && b[3]===0x53;
+
+    // MP4 / ISO BMFF: parsear el primer box para leer su tipo.
+    // Estructura del box: [4 bytes tamaño big-endian][4 bytes tipo ASCII]...
+    // El tipo puede ser 'ftyp' directamente, o un box contenedor como 'wide'
+    // que precede al 'ftyp'. Leer los primeros dos boxes alcanza para cubrir
+    // todos los casos conocidos (wide+ftyp son 8+8 = 16 bytes mínimo).
+    let isMp4 = false;
+    const boxType = (offset) =>
+      String.fromCharCode(b[offset], b[offset+1], b[offset+2], b[offset+3]);
+    const boxSize = (offset) =>
+      (b[offset]<<24 | b[offset+1]<<16 | b[offset+2]<<8 | b[offset+3]) >>> 0;
+
+    // Primer box: tipo en [4..7]
+    if (b.length >= 8) {
+      const type0 = boxType(4);
+      if (type0 === 'ftyp') {
+        isMp4 = true;
+      } else {
+        // Si el primer box no es ftyp (ej: 'wide', 'free', 'skip'),
+        // saltar al siguiente box y chequear su tipo
+        const size0 = boxSize(0);
+        if (size0 >= 8 && size0 <= 24 && b.length >= size0 + 8) {
+          const type1 = boxType(size0 + 4);
+          if (type1 === 'ftyp') isMp4 = true;
+        }
+      }
+    }
+
     if (!isMp4 && !isWebm && !isOgg)
       return `"${file.name}" no es un video válido (MP4, WEBM u OGG)`;
   }

@@ -6,16 +6,48 @@
 let _renderCancelled = false;
 
 function openRenderModal() {
-  const hasWebCodecs  = typeof VideoEncoder !== 'undefined';
-  const hasMp4Muxer   = typeof Mp4Muxer    !== 'undefined';
-  const canDoMp4      = hasWebCodecs && hasMp4Muxer;
+  const hasWebCodecs = typeof VideoEncoder !== 'undefined';
+  const hasMp4Muxer  = typeof Mp4Muxer    !== 'undefined';
+  const canDoMp4     = hasWebCodecs && hasMp4Muxer;
 
-  document.getElementById('render-compat-warn').style.display    = hasWebCodecs ? 'none' : '';
-  document.getElementById('render-mp4muxer-warn').style.display  = (hasWebCodecs && !hasMp4Muxer) ? '' : 'none';
-  document.getElementById('render-start-btn').textContent        = canDoMp4 ? '▶ EXPORTAR MP4' : '▶ EXPORTAR PNGs (ZIP)';
+  // Si el browser no puede hacer MP4, forzar PNG y deshabilitar la opción
+  const fmtSelect = document.getElementById('render-format');
+  if (fmtSelect) {
+    const mp4Opt = fmtSelect.querySelector('option[value="mp4"]');
+    if (mp4Opt) {
+      mp4Opt.disabled = !canDoMp4;
+      mp4Opt.textContent = canDoMp4 ? 'MP4 / H.264' : 'MP4 / H.264 (no disponible en este browser)';
+    }
+    if (!canDoMp4) fmtSelect.value = 'png';
+  }
+
+  onRenderFormatChange();
   setRenderStatus('Listo para exportar.', 0);
   document.getElementById('render-start-btn').disabled = false;
   document.getElementById('render-modal').classList.add('open');
+}
+
+// Actualiza la UI del modal según el formato seleccionado
+function onRenderFormatChange() {
+  const fmt          = document.getElementById('render-format')?.value ?? 'png';
+  const mp4Opts      = document.getElementById('render-mp4-options');
+  const pngInfo      = document.getElementById('render-png-info');
+  const startBtn     = document.getElementById('render-start-btn');
+  const hasWebCodecs = typeof VideoEncoder !== 'undefined';
+  const hasMp4Muxer  = typeof Mp4Muxer    !== 'undefined';
+
+  if (mp4Opts) mp4Opts.style.display = fmt === 'mp4' ? '' : 'none';
+  if (pngInfo) pngInfo.style.display = fmt === 'png' ? '' : 'none';
+
+  if (fmt === 'mp4') {
+    const compatWarn   = document.getElementById('render-compat-warn');
+    const mp4MuxWarn   = document.getElementById('render-mp4muxer-warn');
+    if (compatWarn)  compatWarn.style.display  = hasWebCodecs ? 'none' : '';
+    if (mp4MuxWarn)  mp4MuxWarn.style.display  = (hasWebCodecs && !hasMp4Muxer) ? '' : 'none';
+    if (startBtn)    startBtn.textContent       = '▶ EXPORTAR MP4';
+  } else {
+    if (startBtn)    startBtn.textContent       = '▶ EXPORTAR PNGs (ZIP)';
+  }
 }
 
 function closeRenderModal() {
@@ -38,7 +70,8 @@ function setRenderStatus(msg, pct) {
 
 async function startRender() {
   _isRendering = true;
-  if (typeof VideoEncoder !== 'undefined') {
+  const fmt = document.getElementById('render-format')?.value ?? 'png';
+  if (fmt === 'mp4' && typeof VideoEncoder !== 'undefined' && typeof Mp4Muxer !== 'undefined') {
     await renderWithWebCodecs();
   } else {
     await renderFallbackZip();
@@ -164,6 +197,7 @@ async function* generateFrames(renderFps, totalFrames, outW, outH) {
 
     sceneDirty = true;
     await syncBgVideo(playhead, true);
+    await syncVideoTracksToPlayhead(true);
     renderScene();   // dibuja directo en offCtx/offscreen via sceneCanvas swap
     yield offscreen;
 
@@ -217,8 +251,13 @@ async function renderWithWebCodecs() {
     output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
     error:  e => setRenderStatus('❌ Error encoder: ' + e.message, 0),
   });
+  // H.264 High Profile (avc1.640028):
+  // - Desactiva el deblock filter agresivo de Baseline que borroneaba líneas finas
+  // - Admite B-frames para mejor compresión al mismo bitrate
+  // - Compatible con todos los reproductores modernos
+  // avc1.PPCCLL → PP=64 (High), CC=00 (constraints), LL=28 (level 4.0 = hasta 1080p30)
   encoder.configure({
-    codec:        'avc1.42E01F',  // H.264 Baseline — no B-frames, smooth playback
+    codec:        'avc1.640028',
     width:        outW,
     height:       outH,
     bitrate,

@@ -256,22 +256,47 @@ function wizardStep4(animName, dur) {
     animMode:  'loop',
     animSpeed: 2.2,
     animReps:  1.0,
+    // Bob por bloque: null = AUTO (usa valor del keyframe/preset del personaje)
+    bobEnabled: null,
+    bobHeight:  null,
+    // FIX: congelar la escala del personaje en el momento de configurar la
+    // trayectoria. El offset de animación (px/py de los keyframes) se calcula
+    // en base a ESTA escala, no a ch.scale en tiempo de reproducción — así,
+    // si el usuario cambia el tamaño del personaje DESPUÉS de armar el bloque,
+    // la proporción entre la trayectoria (start→destino, fija en pantalla) y
+    // el offset de animación se mantiene como cuando se configuró, en lugar
+    // de des-escalarse y producir saltos exagerados o movimiento casi nulo.
+    _offsetScale: characters[wizardCharIdx].scale || 1.0,
   };
   track.blocks.push(block);
   invalidateBlockCache();
   wakeIdleLoop();
   selectedBlock = { trackIdx: wizardCharIdx, blockIdx: track.blocks.length - 1 };
   // Heredar posición final del bloque anterior SOLO en flujo de encadenado
-  // (wizardStartPos === null significa que el usuario saltó el Paso 2 por "Agregar en cadena").
-  // Si wizardStartPos tiene valor, el usuario capturó una posición explícita en el Paso 2
-  // y ya está correctamente asignada en capturedX/capturedY — no sobreescribir.
+  // (wizardStartPos === null → el usuario eligió "Agregar en cadena", saltó el paso 2).
+  // Si wizardStartPos tiene valor → posición capturada explícitamente en paso 2 → no tocar.
   if (!wizardStartPos) {
     const prevBlock = track.blocks[track.blocks.length - 2];
-    if (prevBlock && prevBlock.destX != null && prevBlock.destY != null) {
-      // Bloque encadenado: el inicio es el destino del bloque anterior.
-      // Solo escribir en startX/startY (fuente de verdad). No tocar _startX/_startY.
-      block.startX = prevBlock.destX;
-      block.startY = prevBlock.destY;
+    if (prevBlock) {
+      // Orden de prioridad para resolver la posición final del bloque anterior:
+      //
+      //   1. _liveEndX/Y — posición REAL capturada por el motor en el último frame
+      //      del bloque anterior durante playback. Es la fuente de verdad absoluta.
+      //
+      //   2. destX/destY — destino explícito marcado en el canvas. Buena aproximación
+      //      cuando el usuario aún no reprodujo la animación anterior.
+      //
+      //   3. startX/startY del bloque anterior — último recurso.
+      if (prevBlock._liveEndX != null) {
+        block.startX = prevBlock._liveEndX;
+        block.startY = prevBlock._liveEndY;
+      } else if (prevBlock.destX != null && prevBlock.destY != null) {
+        block.startX = prevBlock.destX;
+        block.startY = prevBlock.destY;
+      } else if (prevBlock.startX != null) {
+        block.startX = prevBlock.startX;
+        block.startY = prevBlock.startY;
+      }
     }
   }
 

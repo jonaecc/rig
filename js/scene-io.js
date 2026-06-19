@@ -55,6 +55,9 @@ function buildSaveData(nameOverride) {
         animMode:     b.animMode     ?? 'loop',
         animSpeed:    b.animSpeed    ?? 2.2,
         animReps:     b.animReps     ?? 1.0,
+        bobEnabled:   b.bobEnabled   ?? null,
+        bobHeight:    b.bobHeight    ?? null,
+        offsetScale:  b._offsetScale ?? null,
       })),
     })),
     mediaTracks: mediaTracks.map(mt => ({
@@ -67,6 +70,7 @@ function buildSaveData(nameOverride) {
         w: b.w, h: b.h,
         scale: b.scale, opacity: b.opacity, opacityEnd: b.opacityEnd,
         volume: b.volume, speed: b.speed,
+        trimIn: b.trimIn ?? null, trimOut: b.trimOut ?? null,
       })),
     })),
   };
@@ -103,6 +107,17 @@ function loadSceneFile() {
 }
 
 async function restoreScene(data) {
+  // Bug fix: limpiar las pistas de audio/video de la escena ANTERIOR antes
+  // de descartar mediaTracks — mismo leak que en clearScene: sin esto, los
+  // archivos de video/audio ya cargados quedan retenidos en memoria.
+  mediaTracks.forEach(tr => {
+    if (tr.type === 'audio' && tr.audioEl) { tr.audioEl.pause(); tr.audioEl.src = ''; }
+    if (tr.type === 'video' && tr.videoEl) {
+      tr.videoEl.pause();
+      tr.videoEl.src = '';
+      if (tr._objectUrl) URL.revokeObjectURL(tr._objectUrl);
+    }
+  });
   characters = []; tlTracks = []; mediaTracks = []; layerStack = [];
   selectedChar = -1; selectedBlock = null; selectedMedia = null;
 
@@ -211,6 +226,12 @@ async function restoreScene(data) {
         animMode:     b.animMode     ?? 'loop',
         animSpeed:    b.animSpeed    ?? 2.2,
         animReps:     b.animReps     ?? 1.0,
+        bobEnabled:   b.bobEnabled   ?? null,
+        bobHeight:    b.bobHeight    ?? null,
+        // FIX: restaurar la escala congelada del offset de animación.
+        // Bloques guardados antes de este fix no tienen el campo → null,
+        // y calcRootMotion cae a ch.scale (comportamiento legacy).
+        _offsetScale: b.offsetScale  ?? null,
         _startX: null, _startY: null, _startFlip: null,
       })),
     }));
@@ -219,6 +240,7 @@ async function restoreScene(data) {
       rawTracks.find(tr => tr.charId === ch.id) ?? { charId: ch.id, blocks: [] }
     );
     // Restore mediaTracks
+    let _unrestoredVideoCount = 0;
     const mtPromises = (data.mediaTracks || []).map(mt => new Promise(res => {
       if (mt.type === 'image') {
         const img = new Image();
@@ -232,6 +254,13 @@ async function restoreScene(data) {
         const audio = new Audio(mt.src);
         audio.preload = 'auto';
         mediaTracks.push({ ...mt, audioEl: audio, blocks: mt.blocks || [] });
+        res();
+      } else if (mt.type === 'video') {
+        // El archivo de video nunca se serializa en el .rfscene (igual que
+        // el video de fondo) porque sería demasiado grande como base64.
+        // No hay forma de reconstruir el <video> — se omite la pista y se
+        // avisa al usuario en vez de perderla en silencio.
+        _unrestoredVideoCount++;
         res();
       } else { res(); }
     }));
@@ -260,15 +289,32 @@ async function restoreScene(data) {
     playing = false;
     idleLastTS = 0;
     idleRAF = requestAnimationFrame(idleLoop);
-    toast('✓ Escena cargada');
+    if (_unrestoredVideoCount > 0) {
+      toast(`✓ Escena cargada — ⚠ ${_unrestoredVideoCount} video(s) de pista no se restauraron (volvé a importarlos)`);
+    } else {
+      toast('✓ Escena cargada');
+    }
   }
 }
 
 function clearScene() {
   if (!confirm('¿Limpiar toda la escena?')) return;
   stopAllAudio();
+  stopAllMediaVideos();
   if (bgVideo) { bgVideo.pause(); bgVideo.src = ''; bgVideo = null; bgVideoSrc = null; }
   _updateBgVideoBtn();
+  // Bug fix: pausar y revocar Object URLs de las pistas de video/audio ANTES
+  // de descartar mediaTracks — sin esto el archivo de cada video importado
+  // queda retenido en memoria indefinidamente (mismo leak que tuvimos con
+  // el video de fondo, ahora también presente en las pistas del timeline).
+  mediaTracks.forEach(tr => {
+    if (tr.type === 'audio' && tr.audioEl) { tr.audioEl.pause(); tr.audioEl.src = ''; }
+    if (tr.type === 'video' && tr.videoEl) {
+      tr.videoEl.pause();
+      tr.videoEl.src = '';
+      if (tr._objectUrl) URL.revokeObjectURL(tr._objectUrl);
+    }
+  });
   characters = []; tlTracks = []; mediaTracks = []; layerStack = [];
   selectedChar = -1; selectedBlock = null; selectedMedia = null;
   bgImage = null; bgSrc = null; playing = false;

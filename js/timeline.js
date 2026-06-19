@@ -130,6 +130,20 @@ function drawTracks() {
           ctx.fillStyle = mtrack.color; ctx.textAlign='right';
           ctx.fillText('→', bx+bw-8, by+bh*0.65);
         }
+        // Indicador de punto de corte: si este bloque de video está
+        // seleccionado y el playhead cae dentro de él, mostrar una línea
+        // punteada en el punto exacto donde cortaría "Partir en el playhead".
+        if (mtrack.type === 'video' && isSel && playhead > bl.start && playhead < bl.start + bl.dur) {
+          const splitX = playhead * tlZoom;
+          ctx.save();
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([2,2]);
+          ctx.beginPath();
+          ctx.moveTo(splitX, by); ctx.lineTo(splitX, by + bh);
+          ctx.stroke();
+          ctx.restore();
+        }
       });
     }
   });
@@ -163,6 +177,8 @@ function seekTo(secs) {
   if (!playing) {
     applyTimelineStateAtPlayhead();
     sceneDirty = true;
+    syncBgVideo(playhead);
+    syncVideoTracksToPlayhead();
     renderScene();
     drawRuler(); drawTracks();  // redibujo completo al hacer seek
   } else {
@@ -210,7 +226,17 @@ function onTracksMouseDown(e) {
         selectedBlock = null;
         selectedChar  = -1;
         refreshRightPanel();
-        if (mx >= bx + bw - 8) {
+        // Bug fix: la zona de resize son los últimos RESIZE_ZONE px del
+        // bloque. Cuando bw es muy chico (bloques cortos tras varios splits,
+        // o el mínimo de 8px), esa zona cubría el 100% de la superficie —
+        // haciendo IMPOSIBLE hacer click para moverlo, siempre se
+        // interpretaba como resize ("bugueado, no se puede desplazar").
+        // Ahora el resize solo se activa si el bloque es lo bastante ancho
+        // para tener una zona de cuerpo aparte de la de resize; si no,
+        // todo el bloque es zona de movimiento.
+        const RESIZE_ZONE = 8;
+        const canResize = bw > RESIZE_ZONE * 2;
+        if (canResize && mx >= bx + bw - RESIZE_ZONE) {
           tlDragging = { type: 'resize', isMed: true, trackIdx: mti, blockIdx: bi, startMX: mx, origDur: bl.dur };
         } else {
           tlDragging = { type: 'move', isMed: true, trackIdx: mti, blockIdx: bi, startMX: mx, origStart: bl.start };
@@ -245,7 +271,11 @@ function onTracksMouseDown(e) {
       rebuildCharList();
       refreshRightPanel();
 
-      if (mx >= bx + bw - 8) {
+      // Bug fix: mismo problema que en los bloques de media — si bw es muy
+      // chico, la zona de resize cubriría toda la superficie del bloque.
+      const RESIZE_ZONE = 8;
+      const canResize = bw > RESIZE_ZONE * 2;
+      if (canResize && mx >= bx + bw - RESIZE_ZONE) {
         tlDragging = { type: 'resize', trackIdx: ci, blockIdx: bi, startMX: mx, origDur: bl.dur };
       } else {
         tlDragging = { type: 'move', trackIdx: ci, blockIdx: bi, startMX: mx, origStart: bl.start };
@@ -277,7 +307,23 @@ function onTracksMouseMove(e) {
   if (tlDragging.type === 'move') {
     bl.start = Math.max(0, tlDragging.origStart + dx);
   } else if (tlDragging.type === 'resize') {
-    bl.dur = Math.max(0.1, tlDragging.origDur + dx);
+    // Bug fix: para video, bl.dur es derivada de (trimOut-trimIn)/speed —
+    // no se puede asignar directamente sin romper esa invariante. En su
+    // lugar, el resize ajusta trimOut (cuánto contenido del archivo se usa),
+    // manteniendo la velocidad fija, y dur se recalcula a partir de eso.
+    const isVideoTrack = tlDragging.isMed && mediaTracks[tlDragging.trackIdx]?.type === 'video';
+    if (isVideoTrack) {
+      const track   = mediaTracks[tlDragging.trackIdx];
+      const speed    = bl.speed || 1.0;
+      const fileDur  = track.videoEl?.duration || Infinity;
+      const trimIn   = bl.trimIn || 0;
+      const newDur   = Math.max(0.1, tlDragging.origDur + dx);
+      const newTrimOut = Math.min(trimIn + newDur * speed, fileDur);
+      bl.trimOut = Math.max(trimIn + 0.05, newTrimOut);
+      bl.dur = (bl.trimOut - trimIn) / speed;
+    } else {
+      bl.dur = Math.max(0.1, tlDragging.origDur + dx);
+    }
   }
 
   // Expand timeline if needed

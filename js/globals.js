@@ -95,13 +95,19 @@ window.addEventListener('load', () => {
   sceneCanvas.addEventListener('mousemove', onSceneMouseMove);
   sceneCanvas.addEventListener('mouseup',   onSceneMouseUp);
 
-  // Delete key: remove selected block or character
+  // Delete key: remove selected block, media block, or character
   document.addEventListener('keydown', e => {
     if (e.key === 'Delete' || e.key === 'Supr') {
       if (document.activeElement && ['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
       if (selectedBlock) {
         deleteSelectedBlock();
         toast('🗑 Bloque eliminado');
+      } else if (selectedMedia) {
+        // Bug fix / feature: antes no había forma de borrar un bloque de
+        // media individual con teclado — solo se podía eliminar el track
+        // completo desde su botón ✕. Esto es especialmente necesario para
+        // descartar trozos no deseados tras partir (split) un video.
+        deleteSelectedMediaBlock();
       } else if (selectedChar >= 0) {
         removeChar(selectedChar);
       }

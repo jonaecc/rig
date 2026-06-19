@@ -216,6 +216,9 @@ function refreshRightPanel() {
       // Flip + Talk button labels
       _updateBlockFlipBtn(bl, ch);
       _updateBlockTalkBtn(bl, ch);
+      // Bob del bloque
+      _updateBlockBobUI(bl);
+
       // Llenar propiedades de animMode
       const modeSelect = document.getElementById('prop-anim-mode');
       const repsInput  = document.getElementById('prop-anim-reps');
@@ -234,21 +237,6 @@ function refreshRightPanel() {
   }
 
   if (hasChar) {
-    const bobBtn = document.getElementById('prop-char-bob-btn');
-    const bobRow = document.getElementById('prop-char-bob-row');
-    const bobOn  = ch.bobEnabled !== false;
-    const bobH   = ch.bobHeight != null ? ch.bobHeight : 18;
-    if (bobBtn) {
-      bobBtn.textContent       = bobOn ? 'ON' : 'OFF';
-      bobBtn.style.background  = bobOn ? 'rgba(255,120,50,.1)' : 'transparent';
-      bobBtn.style.color       = bobOn ? 'var(--acc)' : 'var(--muted)';
-      bobBtn.style.borderColor = bobOn ? 'var(--acc)' : 'var(--border2)';
-    }
-    if (bobRow) bobRow.style.opacity = bobOn ? '1' : '0.4';
-    const bobRng = document.getElementById('char-bob-range');
-    const bobLbl = document.getElementById('char-bob-val');
-    if (bobRng) bobRng.value = bobH;
-    if (bobLbl) bobLbl.textContent = bobH + 'px';
     // Hablar + mood panel (headAnim sprites)
     _syncCharTalkMoodPanel(ch);
     // Variantes de partes — acordeón PARTES + sección interna
@@ -285,13 +273,26 @@ function _fillMediaProps() {
   document.getElementById('prop-media-name').textContent = track.name;
   document.getElementById('prop-media-start').value = bl.start.toFixed(2);
   document.getElementById('prop-media-dur').value   = bl.dur.toFixed(2);
+  // Bug fix: para video la duración es derivada (trim/velocidad) — no editable
+  // a mano. Para image/audio sigue siendo un campo libre como siempre.
+  document.getElementById('prop-media-dur').readOnly = (track.type === 'video');
+  document.getElementById('prop-media-dur').title =
+    track.type === 'video' ? 'Derivada del recorte y la velocidad — editá esos campos abajo' : '';
 
   const imgRows   = document.getElementById('prop-media-img-rows');
   const audioRows = document.getElementById('prop-media-audio-rows');
+  const videoRows = document.getElementById('prop-media-video-rows');
 
-  if (track.type === 'image') {
-    imgRows.style.display   = '';
-    audioRows.style.display = 'none';
+  // Bug fix: imgRows (posición/destino/escala/opacidad) SOLO aplica a
+  // 'image'. Un video de pista siempre se renderiza como fondo completo de
+  // la escena — no se posiciona ni escala como un objeto chico, así que
+  // estos controles no tienen sentido para video y se ocultan.
+  const showImgRows = track.type === 'image';
+  imgRows.style.display   = showImgRows ? '' : 'none';
+  audioRows.style.display = track.type === 'audio' ? '' : 'none';
+  videoRows.style.display = track.type === 'video' ? '' : 'none';
+
+  if (showImgRows) {
     document.getElementById('prop-media-ix').value = Math.round(bl.x || 0);
     document.getElementById('prop-media-iy').value = Math.round(bl.y || 0);
     document.getElementById('prop-media-dx').value = bl.destX != null ? Math.round(bl.destX) : '';
@@ -305,15 +306,33 @@ function _fillMediaProps() {
     document.getElementById('prop-media-opacity-val').textContent = Math.round(op  * 100) + '%';
     document.getElementById('prop-media-opacityEnd-range').value     = Math.round(ope * 100);
     document.getElementById('prop-media-opacityEnd-val').textContent = Math.round(ope * 100) + '%';
-  } else {
-    imgRows.style.display   = 'none';
-    audioRows.style.display = '';
+  }
+
+  if (track.type === 'audio') {
     const vol = bl.volume != null ? bl.volume : 1.0;
     const spd = bl.speed  != null ? bl.speed  : 1.0;
     document.getElementById('prop-audio-volume-range').value    = Math.round(vol * 100);
     document.getElementById('prop-audio-volume-val').textContent = Math.round(vol * 100) + '%';
     document.getElementById('prop-audio-speed-range').value     = Math.round(spd * 100);
     document.getElementById('prop-audio-speed-val').textContent = spd.toFixed(2) + '×';
+  }
+
+  if (track.type === 'video') {
+    const vol = bl.volume != null ? bl.volume : 1.0;
+    const spd = bl.speed  != null ? bl.speed  : 1.0;
+    document.getElementById('prop-video-volume-range').value     = Math.round(vol * 100);
+    document.getElementById('prop-video-volume-val').textContent = Math.round(vol * 100) + '%';
+    document.getElementById('prop-video-speed-range').value      = Math.round(spd * 100);
+    document.getElementById('prop-video-speed-val').textContent  = spd.toFixed(2) + '×';
+
+    // Trim — mostrado en segundos DEL ARCHIVO ORIGINAL, no del timeline.
+    const fileDur = track.videoEl?.duration || 0;
+    const trimIn  = bl.trimIn  || 0;
+    const trimOut = bl.trimOut != null ? bl.trimOut : fileDur;
+    document.getElementById('prop-video-trimin').value  = trimIn.toFixed(2);
+    document.getElementById('prop-video-trimout').value = trimOut.toFixed(2);
+    document.getElementById('prop-video-filedur').textContent =
+      fileDur ? `de ${fileDur.toFixed(2)}s` : '';
   }
 }
 
@@ -468,6 +487,120 @@ function onAudioSpeedInput(val) {
     const active = track.blocks.find(b => playhead >= b.start && playhead < b.start + b.dur);
     if (active === bl) track.audioEl.playbackRate = bl.speed;
   }
+}
+
+// ── Controles de pista de VIDEO (volumen, velocidad, trim, split) ──
+function onVideoVolumeInput(val) {
+  if (!selectedMedia) return;
+  const { trackIdx, blockIdx } = selectedMedia;
+  const track = mediaTracks[trackIdx];
+  const bl    = track?.blocks[blockIdx];
+  if (!bl) return;
+  bl.volume = +val / 100;
+  document.getElementById('prop-video-volume-val').textContent = val + '%';
+  if (track.videoEl) {
+    const active = track.blocks.find(b => playhead >= b.start && playhead < b.start + b.dur);
+    if (active === bl) track.videoEl.volume = bl.volume;
+  }
+}
+
+// Bug fix: recalcula bl.dur a partir del contenido recortado (trimOut-trimIn)
+// y la velocidad actual del bloque, y refresca el dibujo del timeline.
+// Esto es necesario tanto al cambiar speed como al cambiar trimIn/trimOut —
+// antes ninguno de los tres actualizaba el ancho visual del bloque, dejando
+// el timeline mostrando una duración que ya no correspondía a la real.
+function _recalcVideoBlockDur(track, bl) {
+  const fileDur     = track.videoEl?.duration || 0;
+  const trimIn      = bl.trimIn  || 0;
+  const trimOut     = bl.trimOut != null ? bl.trimOut : fileDur;
+  const contentSecs = Math.max(0.05, trimOut - trimIn);
+  const speed       = bl.speed || 1.0;
+  bl.dur = contentSecs / speed;
+
+  // Si el nuevo ancho excede el timeline visible, expandirlo (mismo patrón
+  // que addMediaBlock al crear el bloque).
+  if (bl.start + bl.dur > tlDuration * 0.85) {
+    tlDuration = (bl.start + bl.dur) * 1.3;
+    tlZoom = document.getElementById('tl-tracks-wrap').clientWidth / tlDuration;
+    updateTrackCanvas();
+    const lbl = document.getElementById('tl-duration-lbl');
+    if (lbl) lbl.textContent = Math.ceil(tlDuration) + 's';
+  }
+  drawRuler();
+  drawTracks();
+  // Refrescar el campo de duración visible en el panel si está abierto
+  const durInput = document.getElementById('prop-media-dur');
+  if (durInput) durInput.value = bl.dur.toFixed(2);
+}
+
+function onVideoSpeedInput(val) {
+  if (!selectedMedia) return;
+  const { trackIdx, blockIdx } = selectedMedia;
+  const track = mediaTracks[trackIdx];
+  const bl    = track?.blocks[blockIdx];
+  if (!bl) return;
+  bl.speed = +val / 100;
+  document.getElementById('prop-video-speed-val').textContent = bl.speed.toFixed(2) + '×';
+  if (track.videoEl) {
+    const active = track.blocks.find(b => playhead >= b.start && playhead < b.start + b.dur);
+    if (active === bl) track.videoEl.playbackRate = bl.speed;
+  }
+  // Bug fix: antes el ancho del bloque en el timeline no se actualizaba al
+  // cambiar la velocidad, mostrando una duración que ya no era la real.
+  _recalcVideoBlockDur(track, bl);
+}
+
+// Trim-in: ajusta desde qué segundo del ARCHIVO arranca el bloque.
+// No puede ser mayor o igual a trimOut, ni negativo.
+function onVideoTrimInChange(val) {
+  if (!selectedMedia) return;
+  const { trackIdx, blockIdx } = selectedMedia;
+  const track = mediaTracks[trackIdx];
+  const bl    = track?.blocks[blockIdx];
+  if (!bl) return;
+  const v = parseFloat(val);
+  if (isNaN(v)) return;
+  const fileDur = track.videoEl?.duration || Infinity;
+  const maxIn   = (bl.trimOut != null ? bl.trimOut : fileDur) - 0.05;
+  bl.trimIn = Math.max(0, Math.min(v, maxIn));
+  document.getElementById('prop-video-trimin').value = bl.trimIn.toFixed(2);
+  // Bug fix: el recorte cambia cuánto contenido hay que reproducir, así que
+  // también debe recalcular la duración del bloque (antes quedaba fija).
+  _recalcVideoBlockDur(track, bl);
+  sceneDirty = true;
+  renderScene();
+}
+
+// Trim-out: ajusta hasta qué segundo del ARCHIVO se reproduce.
+// Vaciar el campo vuelve a "hasta el final del archivo" (trimOut=null).
+function onVideoTrimOutChange(val) {
+  if (!selectedMedia) return;
+  const { trackIdx, blockIdx } = selectedMedia;
+  const track = mediaTracks[trackIdx];
+  const bl    = track?.blocks[blockIdx];
+  if (!bl) return;
+  const fileDur = track.videoEl?.duration || Infinity;
+  if (val === '' || val == null) { bl.trimOut = null; }
+  else {
+    const v = parseFloat(val);
+    if (isNaN(v)) return;
+    const minOut = (bl.trimIn || 0) + 0.05;
+    bl.trimOut = Math.max(minOut, Math.min(v, fileDur));
+  }
+  document.getElementById('prop-video-trimout').value =
+    (bl.trimOut != null ? bl.trimOut : fileDur).toFixed(2);
+  // Bug fix: mismo caso que trimIn — recalcular duración del bloque.
+  _recalcVideoBlockDur(track, bl);
+  sceneDirty = true;
+  renderScene();
+}
+
+// Botón "Partir aquí" — divide el bloque seleccionado en el playhead actual.
+function onSplitMediaBlockClick() {
+  if (!selectedMedia) return;
+  const { trackIdx, blockIdx } = selectedMedia;
+  const ok = splitMediaBlock(trackIdx, blockIdx, playhead);
+  if (ok) refreshRightPanel();
 }
 
 function onCharOpacityInput(val) {

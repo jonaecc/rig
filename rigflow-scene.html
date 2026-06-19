@@ -31,8 +31,11 @@
 </script>
 
 <!-- Styles -->
+<!-- Bug fix: antes había DOS <link> a hojas de estilo distintas (uno a
+     "theme.css" agregado por error y otro preexistente a "css/theme.css"),
+     además de un </head> duplicado — HTML inválido. Se unifica a un solo
+     link, respetando la convención de carpeta del proyecto (css/theme.css). -->
 <link rel="stylesheet" href="css/theme.css">
-</head>
 </head>
 <body>
 
@@ -50,6 +53,7 @@
   <input type="file" id="import-anims-file"      accept=".json"                                                 onchange="importAnimsOnly(this)"    style="display:none">
   <input type="file" id="import-media-img"       accept="image/png,image/gif,image/webp,image/jpeg" multiple onchange="importMediaImages(this)"   style="display:none">
   <input type="file" id="import-media-audio"     accept="audio/*"                                    multiple onchange="importMediaAudio(this)"   style="display:none">
+  <input type="file" id="import-media-video"     accept="video/mp4,video/webm,video/ogg"             multiple onchange="importMediaVideo(this)"   style="display:none">
 
   <div class="sep"></div>
 
@@ -68,6 +72,7 @@
       <button class="mf-dd-item" onclick="document.getElementById('import-anims-file').click();MFMenu.close()">🎞 Pack de animaciones</button>
       <button class="mf-dd-item" style="color:var(--acc5)" onclick="document.getElementById('import-media-img').click();MFMenu.close()">🖼 PNG / GIF</button>
       <button class="mf-dd-item" style="color:var(--acc4)" onclick="document.getElementById('import-media-audio').click();MFMenu.close()">🔊 Audio</button>
+      <button class="mf-dd-item" style="color:#38bdf8" onclick="document.getElementById('import-media-video').click();MFMenu.close()">🎥 Video (pista)</button>
     </div>
   </div>
 
@@ -255,6 +260,21 @@
             <span class="prop-key">Repeticiones</span>
             <input class="prop-input" id="prop-anim-reps" type="number" min="0.5" step="0.5" value="1" onchange="applyAnimModeToBlock()">
           </div>
+
+          <!-- BOB DEL BLOQUE -->
+          <div class="prop-row" style="margin-top:8px;margin-bottom:2px">
+            <span class="prop-key" style="font-size:.46rem">Bob</span>
+            <button id="prop-block-bob-btn" onclick="toggleBlockBob()"
+              style="font-size:.48rem;padding:2px 8px;border:1px solid var(--border2);background:transparent;color:rgba(232,230,224,.35);cursor:pointer;border-radius:2px;font-family:inherit;letter-spacing:1px">AUTO</button>
+          </div>
+          <div id="prop-block-bob-row" style="margin-bottom:4px;opacity:.4">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px">
+              <span style="font-size:.46rem;color:var(--muted);letter-spacing:.5px">Altura bob</span>
+              <span id="block-bob-val" style="font-size:.54rem;color:var(--acc);font-family:'JetBrains Mono',monospace">18px</span>
+            </div>
+            <input type="range" min="0" max="60" value="18" id="block-bob-range"
+              style="width:100%;display:block;accent-color:var(--acc)" oninput="onBlockBobInput(this.value)">
+          </div>
         </div>
 
         <!-- ── INICIO ── -->
@@ -287,22 +307,6 @@
         <!-- ── PERSONAJE ── -->
         <div id="prop-char-scale-section" style="display:none">
           <div class="prop-label" style="margin-bottom:6px">PERSONAJE</div>
-
-          <!-- Bob toggle -->
-          <div class="prop-row" style="margin-bottom:4px">
-            <span class="prop-key" style="font-size:.46rem">Bob</span>
-            <button id="prop-char-bob-btn" onclick="toggleCharBob()"
-              style="font-size:.48rem;padding:2px 8px;border:1px solid var(--acc);background:rgba(255,120,50,.1);color:var(--acc);cursor:pointer;border-radius:2px;font-family:inherit;letter-spacing:1px">ON</button>
-          </div>
-
-          <!-- Altura bob -->
-          <div id="prop-char-bob-row" style="margin-bottom:6px">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px">
-              <span style="font-size:.46rem;color:var(--muted);letter-spacing:.5px">Altura bob</span>
-              <span id="char-bob-val" style="font-size:.54rem;color:var(--acc);font-family:'JetBrains Mono',monospace">18px</span>
-            </div>
-            <input type="range" min="0" max="60" value="18" id="char-bob-range" style="width:100%;display:block" oninput="onCharBobInput(this.value)">
-          </div>
 
           <!-- Vel. boca (oculto por defecto) -->
           <div id="prop-char-mouthspeed-row" style="display:none;margin-bottom:6px">
@@ -367,7 +371,31 @@
               <span id="prop-audio-speed-val" style="font-size:.56rem;color:var(--acc4);min-width:38px;text-align:right">1.0×</span>
             </div>
           </div>
-        </div>
+          <div id="prop-media-video-rows" style="display:none">
+            <div class="prop-row">
+              <span class="prop-key" style="font-size:.48rem">Volumen</span>
+              <input type="range" min="0" max="100" value="100" id="prop-video-volume-range" style="flex:1" oninput="onVideoVolumeInput(this.value)">
+              <span id="prop-video-volume-val" style="font-size:.56rem;color:#38bdf8;min-width:38px;text-align:right">100%</span>
+            </div>
+            <div class="prop-row">
+              <span class="prop-key" style="font-size:.48rem">Velocidad</span>
+              <input type="range" min="25" max="300" value="100" id="prop-video-speed-range" style="flex:1" oninput="onVideoSpeedInput(this.value)">
+              <span id="prop-video-speed-val" style="font-size:.56rem;color:#38bdf8;min-width:38px;text-align:right">1.0×</span>
+            </div>
+            <div class="prop-row">
+              <span class="prop-key" style="font-size:.46rem">Recorte (s)</span>
+              <input class="prop-input" id="prop-video-trimin" type="number" min="0" step="0.1" placeholder="inicio" onchange="onVideoTrimInChange(this.value)" style="width:48px">
+              <input class="prop-input" id="prop-video-trimout" type="number" min="0" step="0.1" placeholder="fin" onchange="onVideoTrimOutChange(this.value)" style="width:48px">
+              <span id="prop-video-filedur" style="font-size:.44rem;color:var(--muted);margin-left:3px"></span>
+            </div>
+            <div class="prop-row">
+              <button class="tb-btn" style="font-size:.5rem;padding:4px 8px;width:100%" onclick="onSplitMediaBlockClick()" title="Divide el clip en dos bloques en la posición actual del playhead">✂ Partir en el playhead</button>
+            </div>
+            <div class="prop-row">
+              <span style="font-size:.44rem;color:var(--muted)">Tip: seleccioná un bloque y presioná <b>Supr</b> para eliminarlo</span>
+            </div>
+          </div>
+        </div><!-- /prop-media-section -->
 
       </div><!-- /acc-body selección -->
     </div><!-- /acc-section selección -->
