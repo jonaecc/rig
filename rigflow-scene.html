@@ -38,7 +38,8 @@
 <!-- Styles -->
 <!-- Bug fix: antes había DOS <link> a hojas de estilo distintas (uno a
      "theme.css" agregado por error y otro preexistente a "css/theme.css"),
-     además de un </head> duplicado — HTML inválido. Se unifica a un solo
+     además de un <script src="i18n.js"></script>
+</head> duplicado — HTML inválido. Se unifica a un solo
      link, respetando la convención de carpeta del proyecto (css/theme.css). -->
 <link rel="stylesheet" href="css/theme.css">
 </head>
@@ -64,33 +65,33 @@
 
   <!-- IMPORTAR dropdown -->
   <div class="mf-dropdown" id="dd-import">
-    <button class="tb-btn accent mf-dd-trigger" onclick="MFMenu.toggle('dd-import')">⊕ IMPORTAR ▾</button>
+    <button class="tb-btn accent mf-dd-trigger" onclick="MFMenu.toggle('dd-import')" data-i18n="scene.import_menu">⊕ IMPORTAR ▾</button>
     <div class="mf-dd-panel" id="dd-import-panel">
-      <div class="mf-dd-section">PERSONAJE</div>
-      <button class="mf-dd-item accent" onclick="document.getElementById('import-char-file').click();MFMenu.close()">⊕ Personaje .rfchar</button>
+      <div class="mf-dd-section" data-i18n="scene.section_char">PERSONAJE</div>
+      <button class="mf-dd-item accent" onclick="document.getElementById('import-char-file').click();MFMenu.close()" data-i18n="scene.import_rfchar">⊕ Personaje .rfchar</button>
       <div class="mf-dd-sep"></div>
-      <div class="mf-dd-section">FONDO</div>
-      <button class="mf-dd-item" onclick="document.getElementById('import-bg-file').click();MFMenu.close()">🖼 Imagen de fondo</button>
-      <button class="mf-dd-item" onclick="document.getElementById('import-bg-video-file').click();MFMenu.close()">🎥 Video de fondo</button>
+      <div class="mf-dd-section" data-i18n="scene.section_bg">FONDO</div>
+      <button class="mf-dd-item" onclick="document.getElementById('import-bg-file').click();MFMenu.close()" data-i18n="scene.import_bg_img">🖼 Imagen de fondo</button>
+      <button class="mf-dd-item" onclick="document.getElementById('import-bg-video-file').click();MFMenu.close()" data-i18n="scene.import_bg_vid">🎥 Video de fondo</button>
       <div class="mf-dd-sep"></div>
-      <div class="mf-dd-section">TIMELINE</div>
-      <button class="mf-dd-item" onclick="document.getElementById('import-anims-file').click();MFMenu.close()">🎞 Pack de animaciones</button>
-      <button class="mf-dd-item" style="color:var(--acc5)" onclick="document.getElementById('import-media-img').click();MFMenu.close()">🖼 PNG / GIF</button>
-      <button class="mf-dd-item" style="color:var(--acc4)" onclick="document.getElementById('import-media-audio').click();MFMenu.close()">🔊 Audio</button>
-      <button class="mf-dd-item" style="color:#38bdf8" onclick="document.getElementById('import-media-video').click();MFMenu.close()">🎥 Video (pista)</button>
+      <div class="mf-dd-section" data-i18n="scene.section_timeline">TIMELINE</div>
+      <button class="mf-dd-item" onclick="document.getElementById('import-anims-file').click();MFMenu.close()" data-i18n="scene.import_anims">🎞 Pack de animaciones</button>
+      <button class="mf-dd-item" style="color:var(--acc5)" onclick="document.getElementById('import-media-img').click();MFMenu.close()" data-i18n="scene.import_png">🖼 PNG / GIF</button>
+      <button class="mf-dd-item" style="color:var(--acc4)" onclick="document.getElementById('import-media-audio').click();MFMenu.close()" data-i18n="scene.import_audio">🔊 Audio</button>
+      <button class="mf-dd-item" style="color:#38bdf8" onclick="document.getElementById('import-media-video').click();MFMenu.close()" data-i18n="scene.import_video">🎥 Video (pista)</button>
     </div>
   </div>
 
   <!-- ESCENA dropdown -->
   <div class="mf-dropdown" id="dd-escena">
-    <button class="tb-btn mf-dd-trigger" onclick="MFMenu.toggle('dd-escena')">ESCENA ▾</button>
+    <button class="tb-btn mf-dd-trigger" onclick="MFMenu.toggle('dd-escena')" data-i18n="scene.menu_scene">ESCENA ▾</button>
     <div class="mf-dd-panel" id="dd-escena-panel">
-      <div class="mf-dd-section">BIBLIOTECA LOCAL</div>
-      <button class="mf-dd-item accent" onclick="window._mfSaveScene?.();MFMenu.close()">📌 Guardar en biblioteca</button>
+      <div class="mf-dd-section" data-i18n="scene.local_lib">BIBLIOTECA LOCAL</div>
+      <button class="mf-dd-item accent" onclick="window._mfSaveScene?.();MFMenu.close()" data-i18n="scene.save_lib">📌 Guardar en biblioteca</button>
       <div class="mf-dd-sep"></div>
-      <div class="mf-dd-section">ARCHIVO</div>
-      <button class="mf-dd-item" onclick="saveScene();MFMenu.close()">💾 Exportar .rfscene</button>
-      <button class="mf-dd-item" onclick="loadSceneFile();MFMenu.close()">📂 Abrir .rfscene</button>
+      <div class="mf-dd-section" data-i18n="scene.section_file">ARCHIVO</div>
+      <button class="mf-dd-item" onclick="saveScene();MFMenu.close()" data-i18n="scene.export_rfscene">💾 Exportar .rfscene</button>
+      <button class="mf-dd-item" onclick="loadSceneFile();MFMenu.close()" data-i18n="scene.open_rfscene">📂 Abrir .rfscene</button>
     </div>
   </div>
 
@@ -105,15 +106,16 @@
   <div class="sep"></div>
 
   <!-- RENDER — siempre visible, pegado al final -->
-  <button class="tb-btn" style="border-color:#a78bfa;color:#a78bfa;font-weight:700;background:rgba(167,139,250,.15);padding:4px 14px;flex-shrink:0" onclick="openRenderModal()" title="Exportar video MP4">🎬 RENDER</button>
+  <button class="tb-btn" style="border-color:#a78bfa;color:#a78bfa;font-weight:700;background:rgba(167,139,250,.15);padding:4px 14px;flex-shrink:0" onclick="openRenderModal()" title="Exportar video MP4" data-i18n="scene.render_btn">🎬 RENDER</button>
 
   <div class="sep"></div>
   <a href="rigflow-rig.html" class="tb-btn"
      style="display:flex;align-items:center;gap:5px;text-decoration:none;border-color:var(--acc);color:var(--acc)"
      title="Ir al editor de personajes">
-    🎭 <span>PERSONAJE</span>
+    🎭 <span data-i18n="scene.go_char">PERSONAJE</span>
   </a>
 
+  <div id="i18n-toggle-target" style="display:flex;align-items:center;margin-left:4px"></div>
   <div class="spacer"></div>
 </div>
 
@@ -124,12 +126,12 @@
   <!-- LEFT: character list -->
   <div class="left-panel">
     <div class="panel-title">
-      <span>PERSONAJES</span>
+      <span data-i18n="scene.chars_panel">PERSONAJES</span>
       <span id="char-count" style="color:var(--acc)">0</span>
     </div>
     <div class="char-list" id="char-list">
       <div class="empty-hint" id="empty-hint">
-        Añadí un personaje<br>desde la biblioteca<br>o importá un <span style="color:var(--acc);font-size:.72rem">.rfchar</span>
+        <span data-i18n="scene.add_char_hint">Añadí un personaje<br>desde la biblioteca<br>o importá un</span> <span style="color:var(--acc);font-size:.72rem">.rfchar</span>
       </div>
     </div>
   </div>
@@ -138,7 +140,7 @@
   <div class="canvas-wrap" id="canvas-wrap">
     <canvas id="scene-canvas"></canvas>
     <div class="canvas-overlay">
-      <div class="overlay-badge" id="canvas-mode-badge">MODO: POSICIONAR</div>
+      <div class="overlay-badge" id="canvas-mode-badge" data-i18n="scene.mode_label">MODO: POSICIONAR</div>
     </div>
     <!-- Wizard instruction banner: shown between dialog steps -->
     <div id="wizard-banner" style="
@@ -149,14 +151,14 @@
       display:none;align-items:center;gap:10px;z-index:100;">
       <span id="wizard-banner-text"></span>
       <span style="flex:1"></span>
-      <button class="tb-btn" id="wizard-banner-cancel" style="font-size:.52rem;padding:3px 10px;border-color:var(--acc2);color:var(--acc2);" onclick="wizardCancel()">✕ Cancelar</button>
+      <button class="tb-btn" id="wizard-banner-cancel" style="font-size:.52rem;padding:3px 10px;border-color:var(--acc2);color:var(--acc2);" onclick="wizardCancel()" data-i18n="scene.cancel_wizard">✕ Cancelar</button>
     </div>
     <div class="mode-bar">
       <span>MODO:</span>
-      <button class="mode-btn active" id="mode-pos" onclick="onPosicionar()">POSICIONAR</button>
-      <button class="mode-btn" id="mode-mark" onclick="setCanvasMode('mark')">MARCAR DESTINO</button>
+      <button class="mode-btn active" id="mode-pos" onclick="onPosicionar()" data-i18n="scene.mode_pos">POSICIONAR</button>
+      <button class="mode-btn" id="mode-mark" onclick="setCanvasMode('mark')" data-i18n="scene.mode_mark">MARCAR DESTINO</button>
       <div class="spacer"></div>
-      <span id="canvas-hint" style="color:var(--muted)">Cargá personajes para comenzar</span>
+      <span id="canvas-hint" style="color:var(--muted)" data-i18n="scene.canvas_hint">Cargá personajes para comenzar</span>
     </div>
   </div>
 
@@ -166,28 +168,28 @@
     <!-- ══ ACORDEÓN: SELECCIÓN ══ -->
     <div class="acc-section acc-primary acc-open" id="acc-selection">
       <button class="acc-header open" onclick="accToggle(this)">
-        <span id="acc-sel-title">🎭 PERSONAJE</span><span class="acc-arrow">▾</span>
+        <span id="acc-sel-title" data-i18n="scene.acc_char">🎭 PERSONAJE</span><span class="acc-arrow">▾</span>
       </button>
       <div class="acc-body">
 
         <!-- hint nada seleccionado -->
-        <div id="prop-idle-hint" style="font-size:.52rem;color:var(--muted);line-height:1.8;padding:4px 2px">
+        <div id="prop-idle-hint" style="font-size:.52rem;color:var(--muted);line-height:1.8;padding:4px 2px" data-i18n="scene.prop_idle">
           Seleccioná un personaje<br>o un bloque en la timeline
         </div>
 
         <!-- ── BLOQUE ── -->
         <div id="prop-block-section" style="display:none">
-          <div class="prop-label" style="margin-bottom:6px">BLOQUE · <span id="prop-char-name" style="color:var(--acc)">—</span></div>
+          <div class="prop-label" style="margin-bottom:6px"><span data-i18n="scene.prop_block">BLOQUE ·</span> <span id="prop-char-name" style="color:var(--acc)">—</span></div>
           <div class="prop-row">
-            <span class="prop-key">Inicio</span>
+            <span class="prop-key" data-i18n="scene.prop_start">Inicio</span>
             <input class="prop-input" id="prop-start" type="number" min="0" step="0.1" onchange="updateSelectedBlock()">
           </div>
           <div class="prop-row">
-            <span class="prop-key">Duración</span>
+            <span class="prop-key" data-i18n="scene.prop_dur">Duración</span>
             <input class="prop-input" id="prop-dur" type="number" min="0.1" step="0.1" onchange="updateSelectedBlock()">
           </div>
           <div class="prop-row" style="margin-bottom:2px">
-            <span style="font-size:.44rem;color:var(--muted);letter-spacing:1px">FADE DE OPACIDAD</span>
+            <span style="font-size:.44rem;color:var(--muted);letter-spacing:1px" data-i18n="scene.fade_opacity">FADE DE OPACIDAD</span>
             <button onclick="clearBlockOpacity()" style="font-size:.4rem;padding:1px 5px;background:none;border:1px solid var(--border2);color:var(--muted);cursor:pointer;border-radius:2px;margin-left:auto">✕ reset</button>
           </div>
           <div class="prop-row">
@@ -202,7 +204,7 @@
           </div>
           <!-- ESCALA DEL BLOQUE -->
           <div class="prop-row" style="margin-top:6px;margin-bottom:2px">
-            <span style="font-size:.44rem;color:var(--muted);letter-spacing:1px">ESCALA DEL BLOQUE</span>
+            <span style="font-size:.44rem;color:var(--muted);letter-spacing:1px" data-i18n="scene.block_scale">ESCALA DEL BLOQUE</span>
             <button onclick="clearBlockScale()" style="font-size:.4rem;padding:1px 5px;background:none;border:1px solid var(--border2);color:var(--muted);cursor:pointer;border-radius:2px;margin-left:auto">✕ reset</button>
           </div>
           <div class="prop-row">
@@ -241,15 +243,15 @@
 
         <!-- ── ANIMACIÓN DEL BLOQUE ── -->
         <div id="prop-anim-section" style="display:none">
-          <div class="prop-label" style="margin:8px 0 4px">ANIMACIÓN</div>
+          <div class="prop-label" style="margin:8px 0 4px" data-i18n="scene.anim_section">ANIMACIÓN</div>
           <div class="anim-select-list" id="anim-select-list"></div>
           
           <!-- MODO DE ANIMACIÓN (NUEVO) -->
           <div class="prop-row" style="margin-top:8px">
             <span class="prop-key">Modo</span>
             <select id="prop-anim-mode" onchange="applyAnimModeToBlock()" style="flex:1;background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--text);padding:5px 6px;border-radius:2px;font-size:.68rem">
-              <option value="loop">Loop</option>
-              <option value="reps">Repeticiones</option>
+              <option value="loop" data-i18n="scene.loop">Loop</option>
+              <option value="reps" data-i18n="scene.reps">Repeticiones</option>
             </select>
           </div>
           
@@ -284,7 +286,7 @@
 
         <!-- ── INICIO ── -->
         <div id="prop-start-pos-section" style="display:none">
-          <div class="prop-label" style="margin:8px 0 4px">POSICIÓN INICIAL</div>
+          <div class="prop-label" style="margin:8px 0 4px" data-i18n="scene.start_pos">POSICIÓN INICIAL</div>
           <div class="prop-row">
             <span class="prop-key">X</span>
             <input class="prop-input" id="prop-startpos-x" type="number" onchange="updateSelectedBlock()">
@@ -297,7 +299,7 @@
 
         <!-- ── DESTINO ── -->
         <div id="prop-dest-section" style="display:none">
-          <div class="prop-label" style="margin:8px 0 4px">DESTINO</div>
+          <div class="prop-label" style="margin:8px 0 4px" data-i18n="scene.dest">DESTINO</div>
           <div class="prop-row">
             <span class="prop-key">X</span>
             <input class="prop-input" id="prop-dest-x" type="number" onchange="updateSelectedBlock()">
@@ -306,7 +308,7 @@
             <span class="prop-key">Y</span>
             <input class="prop-input" id="prop-dest-y" type="number" onchange="updateSelectedBlock()">
           </div>
-          <button class="tb-btn" style="width:100%;font-size:.52rem;margin-top:4px" onclick="setCanvasMode('mark')">📍 MARCAR EN CANVAS</button>
+          <button class="tb-btn" style="width:100%;font-size:.52rem;margin-top:4px" onclick="setCanvasMode('mark')" data-i18n="scene.mark_canvas">📍 MARCAR EN CANVAS</button>
         </div>
 
         <!-- ── PERSONAJE ── -->
@@ -346,7 +348,7 @@
               <span class="prop-key">Destino</span>
               <input class="prop-input" id="prop-media-dx" type="number" placeholder="X" onchange="applyMediaBlockProps()" style="width:42px">
               <input class="prop-input" id="prop-media-dy" type="number" placeholder="Y" onchange="applyMediaBlockProps()" style="width:42px">
-              <button class="tb-btn" style="font-size:.44rem;padding:2px 5px;margin-left:2px" onclick="setCanvasMode('mark');toast('Clic → marca destino')">📍</button>
+              <button class="tb-btn" style="font-size:.44rem;padding:2px 5px;margin-left:2px" onclick="setCanvasMode('mark');toast(t('scene.mark_dest_toast'))">📍</button>
             </div>
             <div class="prop-row">
               <span class="prop-key">Escala</span>
@@ -408,22 +410,22 @@
     <!-- ══ ACORDEÓN: CABEZA ══ -->
     <div class="acc-section acc-compact" id="acc-head">
       <button class="acc-header" onclick="accToggle(this)">
-        <span>😶 CABEZA</span><span class="acc-arrow">▸</span>
+        <span data-i18n="scene.acc_head">😶 CABEZA</span><span class="acc-arrow">▸</span>
       </button>
       <div class="acc-body" style="display:none">
-        <div id="head-no-char" style="font-size:.52rem;color:var(--muted)">
+        <div id="head-no-char" style="font-size:.52rem;color:var(--muted)" data-i18n="scene.select_char">
           Seleccioná un personaje primero
         </div>
         <div id="head-controls" style="display:none">
 
           <!-- Estado de ánimo -->
-          <div style="font-size:.44rem;color:var(--muted);letter-spacing:1.5px;margin-bottom:5px">ESTADO DE ÁNIMO</div>
+          <div style="font-size:.44rem;color:var(--muted);letter-spacing:1.5px;margin-bottom:5px" data-i18n="scene.mood">ESTADO DE ÁNIMO</div>
           <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-bottom:3px">
-            <button onclick="setCharMood('normal')"  id="cmood-normal"  style="font-size:.52rem;padding:5px 2px;background:var(--card);border:1px solid var(--border2);color:var(--muted);cursor:pointer;border-radius:2px;text-align:center;transition:all .12s">😐<br><span style="font-size:.36rem">normal</span></button>
-            <button onclick="setCharMood('happy')"   id="cmood-happy"   style="font-size:.52rem;padding:5px 2px;background:var(--card);border:1px solid var(--border2);color:var(--muted);cursor:pointer;border-radius:2px;text-align:center;transition:all .12s">😄<br><span style="font-size:.36rem">feliz</span></button>
-            <button onclick="setCharMood('sad')"     id="cmood-sad"     style="font-size:.52rem;padding:5px 2px;background:var(--card);border:1px solid var(--border2);color:var(--muted);cursor:pointer;border-radius:2px;text-align:center;transition:all .12s">😢<br><span style="font-size:.36rem">triste</span></button>
-            <button onclick="setCharMood('angry')"   id="cmood-angry"   style="font-size:.52rem;padding:5px 2px;background:var(--card);border:1px solid var(--border2);color:var(--muted);cursor:pointer;border-radius:2px;text-align:center;transition:all .12s">😡<br><span style="font-size:.36rem">enojado</span></button>
-            <button onclick="setCharMood('crying')"  id="cmood-crying"  style="font-size:.52rem;padding:5px 2px;background:var(--card);border:1px solid var(--border2);color:var(--muted);cursor:pointer;border-radius:2px;text-align:center;transition:all .12s">😭<br><span style="font-size:.36rem">llora</span></button>
+            <button onclick="setCharMood('normal')"  id="cmood-normal"  style="font-size:.52rem;padding:5px 2px;background:var(--card);border:1px solid var(--border2);color:var(--muted);cursor:pointer;border-radius:2px;text-align:center;transition:all .12s">😐<br><span style="font-size:.36rem" data-i18n="scene.mood_normal_lbl">normal</span></button>
+            <button onclick="setCharMood('happy')"   id="cmood-happy"   style="font-size:.52rem;padding:5px 2px;background:var(--card);border:1px solid var(--border2);color:var(--muted);cursor:pointer;border-radius:2px;text-align:center;transition:all .12s">😄<br><span style="font-size:.36rem" data-i18n="scene.mood_happy_lbl">feliz</span></button>
+            <button onclick="setCharMood('sad')"     id="cmood-sad"     style="font-size:.52rem;padding:5px 2px;background:var(--card);border:1px solid var(--border2);color:var(--muted);cursor:pointer;border-radius:2px;text-align:center;transition:all .12s">😢<br><span style="font-size:.36rem" data-i18n="scene.mood_sad_lbl">triste</span></button>
+            <button onclick="setCharMood('angry')"   id="cmood-angry"   style="font-size:.52rem;padding:5px 2px;background:var(--card);border:1px solid var(--border2);color:var(--muted);cursor:pointer;border-radius:2px;text-align:center;transition:all .12s">😡<br><span style="font-size:.36rem" data-i18n="scene.mood_angry_lbl">enojado</span></button>
+            <button onclick="setCharMood('crying')"  id="cmood-crying"  style="font-size:.52rem;padding:5px 2px;background:var(--card);border:1px solid var(--border2);color:var(--muted);cursor:pointer;border-radius:2px;text-align:center;transition:all .12s">😭<br><span style="font-size:.36rem" data-i18n="scene.mood_crying_lbl">llora</span></button>
           </div>
           <div id="head-no-sprites" style="font-size:.48rem;color:var(--muted);margin-top:6px;padding:5px 6px;background:rgba(255,120,50,.06);border:1px solid rgba(255,120,50,.15);border-radius:2px">
             Este personaje no tiene sprites de cabeza cargados.<br>
@@ -436,10 +438,10 @@
     <!-- ══ ACORDEÓN: PARTES ══ -->
     <div class="acc-section acc-compact" id="acc-parts">
       <button class="acc-header" onclick="accToggle(this)">
-        <span>⑤ PARTES</span><span class="acc-arrow">▸</span>
+        <span data-i18n="scene.acc_parts">⑤ PARTES</span><span class="acc-arrow">▸</span>
       </button>
       <div class="acc-body" style="display:none">
-        <div id="parts-no-char" style="font-size:.52rem;color:var(--muted)">
+        <div id="parts-no-char" style="font-size:.52rem;color:var(--muted)" data-i18n="scene.select_char">
           Seleccioná un personaje primero
         </div>
         <div id="parts-list-container" style="display:none">
@@ -456,7 +458,7 @@
   <div class="tl-header">
     <div class="tl-header-left">
       <span style="font-size:.5rem;color:var(--muted);letter-spacing:1px">TIMELINE</span>
-      <button class="tl-add-btn" onclick="addBlock()" title="Agregar acción al personaje seleccionado">⊕</button>
+      <button class="tl-add-btn" onclick="addBlock()" title="Agregar acción al personaje seleccionado" data-i18n="scene.tl_add">⊕</button>
       <span style="font-size:.5rem;color:var(--muted)" id="tl-duration-lbl">10s</span>
     </div>
     <div class="tl-header-ruler" style="position:relative">
@@ -480,22 +482,22 @@
 
 <!-- BLOCK POPUP (contextual) -->
 <div class="block-popup" id="block-popup">
-  <div class="block-popup-title">ACCIÓN</div>
+  <div class="block-popup-title" data-i18n="scene.block_popup_title">ACCIÓN</div>
   <div style="display:flex;flex-direction:column;gap:5px" id="popup-anim-list"></div>
   <div style="margin-top:8px;display:flex;gap:4px">
-    <button class="tb-btn" style="flex:1;font-size:.5rem" onclick="deleteSelectedBlock()">✕ BORRAR</button>
-    <button class="tb-btn" style="flex:1;font-size:.5rem" onclick="closeBlockPopup()">OK</button>
+    <button class="tb-btn" style="flex:1;font-size:.5rem" onclick="deleteSelectedBlock()" data-i18n="scene.del_block">✕ BORRAR</button>
+    <button class="tb-btn" style="flex:1;font-size:.5rem" onclick="closeBlockPopup()" data-i18n="scene.ok">OK</button>
   </div>
 </div>
 
 <!-- ════ RENDER MODAL ════ -->
 <div id="render-modal" onclick="if(event.target===this)closeRenderModal()">
   <div class="render-box">
-    <div class="render-title">🎬 EXPORTAR VIDEO</div>
+    <div class="render-title" data-i18n="scene.render_title">🎬 EXPORTAR VIDEO</div>
 
     <div id="render-settings-section" class="render-settings">
       <div class="render-row">
-        <span class="render-label">RESOLUCIÓN</span>
+        <span class="render-label" data-i18n="scene.res_label">RESOLUCIÓN</span>
         <select class="render-select" id="render-res">
           <option value="1280x720">1280 × 720 (HD)</option>
           <option value="1920x1080">1920 × 1080 (Full HD)</option>
@@ -504,7 +506,7 @@
         </select>
       </div>
       <div class="render-row">
-        <span class="render-label">FPS</span>
+        <span class="render-label" data-i18n="scene.fps_label">FPS</span>
         <select class="render-select" id="render-fps">
           <option value="24" selected>24 fps</option>
           <option value="30">30 fps</option>
@@ -512,11 +514,11 @@
         </select>
       </div>
       <div class="render-row">
-        <span class="render-label">BITRATE</span>
+        <span class="render-label" data-i18n="scene.bitrate_label">BITRATE</span>
         <select class="render-select" id="render-bitrate">
-          <option value="4000000">4 Mbps (buena calidad)</option>
-          <option value="8000000" selected>8 Mbps (alta calidad)</option>
-          <option value="16000000">16 Mbps (máxima calidad)</option>
+          <option value="4000000" data-i18n="scene.bitrate_good">4 Mbps (buena calidad)</option>
+          <option value="8000000" selected data-i18n="scene.bitrate_high">8 Mbps (alta calidad)</option>
+          <option value="16000000" data-i18n="scene.bitrate_max">16 Mbps (máxima calidad)</option>
         </select>
       </div>
       <div id="render-compat-warn" class="render-warn" style="display:none">
@@ -529,12 +531,12 @@
       </div>
     </div>
 
-    <div class="render-status" id="render-status">Listo para exportar.</div>
+    <div class="render-status" id="render-status" data-i18n="scene.render_ready">Listo para exportar.</div>
     <div class="render-bar-wrap"><div class="render-bar" id="render-bar"></div></div>
 
     <div class="render-btn-row">
-      <button class="render-btn" id="render-start-btn" onclick="startRender()">▶ EXPORTAR</button>
-      <button class="render-btn cancel" id="render-cancel-btn" onclick="cancelRender()">CANCELAR</button>
+      <button class="render-btn" id="render-start-btn" onclick="startRender()" data-i18n="scene.render_export">▶ EXPORTAR</button>
+      <button class="render-btn cancel" id="render-cancel-btn" onclick="cancelRender()" data-i18n="scene.render_cancel">CANCELAR</button>
     </div>
   </div>
 </div>
@@ -543,11 +545,11 @@
 <div id="modal-save-scene">
   <div class="mf-modal-box">
     <div class="mf-modal-head">
-      <h2>GUARDAR EN BIBLIOTECA</h2>
-      <button class="mf-modal-close" onclick="window._mfCloseSceneModal()">✕ CERRAR</button>
+      <h2 data-i18n="scene.modal_save_title">GUARDAR EN BIBLIOTECA</h2>
+      <button class="mf-modal-close" onclick="window._mfCloseSceneModal()" data-i18n="scene.modal_close">✕ CERRAR</button>
     </div>
     <div class="mf-modal-body">
-      <div class="mf-modal-label">Nombre de la escena</div>
+      <div class="mf-modal-label" data-i18n="scene.scene_name">Nombre de la escena</div>
       <input
         id="save-scene-name"
         type="text"
@@ -557,8 +559,8 @@
       >
     </div>
     <div class="mf-modal-foot">
-      <button class="mf-mbtn" onclick="window._mfCloseSceneModal()">Cancelar</button>
-      <button class="mf-mbtn primary" onclick="window._mfConfirmSaveScene()">📌 GUARDAR</button>
+      <button class="mf-mbtn" onclick="window._mfCloseSceneModal()" data-i18n="scene.cancel">Cancelar</button>
+      <button class="mf-mbtn primary" onclick="window._mfConfirmSaveScene()" data-i18n="scene.save_btn">📌 GUARDAR</button>
     </div>
   </div>
 </div>
@@ -611,6 +613,9 @@ if (window.location.protocol !== 'file:' && window.top !== window.self) {
     window.top.location = window.self.location;
   } catch(e) { /* sandbox cross-origin — no hacer nada */ }
 }
+</script>
+<script>
+i18nBootstrap('#i18n-toggle-target');
 </script>
 </body>
 </html>

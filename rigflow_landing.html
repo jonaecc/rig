@@ -77,6 +77,7 @@
   "screenshot": "https://rigflowx.netlify.app/Sin_titulo.png"
 }
 </script>
+<script src="i18n.js"></script>
 </head>
 <body>
 <style>
@@ -396,29 +397,30 @@
       <img src="Sin_titulo.png" alt="RigFlow" style="height:36px;width:auto;display:block;">
     </div>
     <div class="nav-links">
-      <a href="#" class="nav-link">Cómo funciona</a>
-      <a href="#" class="nav-link">Tutoriales</a>
-      <a href="#" class="nav-link">Apoyar</a>
+      <a href="#" class="nav-link" data-i18n="nav.how">Cómo funciona</a>
+      <a href="#" class="nav-link" data-i18n="nav.tutorials">Tutoriales</a>
+      <a href="#" class="nav-link" data-i18n="nav.support">Apoyar</a>
     </div>
-    <button class="nav-btn" onclick="window.location.href='dashboard.html'">Abrir la app →</button>
+    <div id="i18n-toggle-target"></div>
+    <button class="nav-btn" onclick="window.location.href='dashboard.html'" data-i18n="nav.open_app">Abrir la app →</button>
   </nav>
 
   <section class="hero">
     <div>
       <div class="hero-eyebrow">
         <div class="hero-eyebrow-dot"></div>
-        Software libre · 1,284 animadores activos
+        <span data-i18n="landing.eyebrow">Software libre · 1,284 animadores activos</span>
       </div>
       <h1 class="hero-h1">Animá<br>personajes<br><span>2D.</span></h1>
-      <p class="hero-body">Importá tus sprites, componé la escena en un canvas visual y exportá tu animación lista para usar. De cero a producción en minutos. Sin código.</p>
+      <p class="hero-body" data-i18n="landing.body">Importá tus sprites, componé la escena en un canvas visual y exportá tu animación lista para usar. De cero a producción en minutos. Sin código.</p>
       <div class="hero-free-badge">
         <span>100% gratis · sin registro · sin límites</span>
       </div>
       <div class="hero-actions">
-        <button class="btn-fire" onclick="window.location.href='dashboard.html'">Abrir RigFlow →</button>
-        <button class="btn-outline">Ver tutoriales</button>
+        <button class="btn-fire" onclick="window.location.href='dashboard.html'" data-i18n="landing.cta_open">Abrir RigFlow →</button>
+        <button class="btn-outline" data-i18n="landing.cta_tutorials">Ver tutoriales</button>
       </div>
-      <p class="hero-note">Corre en tu navegador · tus archivos nunca salen de tu máquina</p>
+      <p class="hero-note" data-i18n="landing.note">Corre en tu navegador · tus archivos nunca salen de tu máquina</p>
     </div>
 
     <div class="film-side">
@@ -427,11 +429,11 @@
           <div class="film-perfs">
             <div class="perf"></div><div class="perf"></div><div class="perf"></div><div class="perf"></div>
           </div>
-          <span class="film-label">Scene Editor · escena_01.mf</span>
+          <span class="film-label" data-i18n="landing.film_label">Scene Editor · escena_01.mf</span>
         </div>
         <div class="film-canvas">
           <div class="f-panel">
-            <div class="f-panel-head">Capas</div>
+            <div class="f-panel-head" data-i18n="landing.film_layers">Capas</div>
             <div class="f-row on"><div class="f-dot fire"></div><div class="f-bar-inner"></div></div>
             <div class="f-row"><div class="f-dot teal"></div><div class="f-bar-inner" style="width:55%"></div></div>
             <div class="f-row"><div class="f-dot blue"></div><div class="f-bar-inner" style="width:70%"></div></div>
@@ -455,7 +457,7 @@
             </div>
           </div>
           <div class="f-panel">
-            <div class="f-panel-head">Props</div>
+            <div class="f-panel-head" data-i18n="landing.film_props">Props</div>
             <div style="height:4px;background:rgba(255,255,255,0.05);border-radius:1px;margin-bottom:6px;"></div>
             <div style="height:18px;background:rgba(255,120,50,0.07);border:1px solid rgba(255,120,50,0.15);margin-bottom:6px;"></div>
             <div style="height:4px;background:rgba(255,255,255,0.05);border-radius:1px;margin-bottom:6px;"></div>
@@ -488,28 +490,28 @@
   </div>
 
   <section class="steps">
-    <div class="sec-label">Cómo funciona · 3 pasos</div>
+    <div class="sec-label" data-i18n="landing.how_label">Cómo funciona · 3 pasos</div>
     <div class="steps-grid">
       <div class="step">
         <div class="step-num">— 01</div>
-        <div class="step-title">Importá tus sprites</div>
-        <p class="step-desc">Subí tus imágenes y armá el rig de tu personaje en minutos con el editor visual.</p>
+        <div class="step-title" data-i18n="landing.step1_title">Importá tus sprites</div>
+        <p class="step-desc" data-i18n="landing.step1_desc">Subí tus imágenes y armá el rig de tu personaje en minutos con el editor visual.</p>
       </div>
       <div class="step">
         <div class="step-num">— 02</div>
-        <div class="step-title">Componé la escena</div>
-        <p class="step-desc">Posicioná, animá y controlá cada elemento directamente en el canvas. Sin código.</p>
+        <div class="step-title" data-i18n="landing.step2_title">Componé la escena</div>
+        <p class="step-desc" data-i18n="landing.step2_desc">Posicioná, animá y controlá cada elemento directamente en el canvas. Sin código.</p>
       </div>
       <div class="step">
         <div class="step-num">— 03</div>
-        <div class="step-title">Exportá y usá</div>
-        <p class="step-desc">Descargá en GIF, spritesheet o JSON listo para Unity, Godot o Phaser. Inmediatamente.</p>
+        <div class="step-title" data-i18n="landing.step3_title">Exportá y usá</div>
+        <p class="step-desc" data-i18n="landing.step3_desc">Descargá en GIF, spritesheet o JSON listo para Unity, Godot o Phaser. Inmediatamente.</p>
       </div>
     </div>
   </section>
 
   <section class="voices">
-    <div class="sec-label">Lo que dicen</div>
+    <div class="sec-label" data-i18n="landing.voices_label">Lo que dicen</div>
     <div class="voices-grid">
       <div class="voice">
         <p class="voice-quote">"Finalmente una herramienta que no me pide un título universitario para animar un personaje."</p>
@@ -527,7 +529,7 @@
   </section>
 
   <section class="donate" id="apoyar">
-    <div class="sec-label">Apoyar el proyecto</div>
+    <div class="sec-label" data-i18n="landing.donate_label">Apoyar el proyecto</div>
     <div class="donate-intro">
       <p>RigFlow es <strong>completamente gratis</strong>. Sin planes, sin paywalls, sin features bloqueadas.</p>
       <p>Si te resulta útil y querés que siga creciendo, podés apoyar el desarrollo con lo que quieras donar. Cada contribución permite dedicar más tiempo a nuevas features y mejoras.</p>
@@ -537,33 +539,33 @@
       <!-- Izquierda: llamada a la acción -->
       <div class="donate-free-left">
         <div>
-          <div class="dfr-tag">Donación voluntaria · único pago</div>
+          <div class="dfr-tag" data-i18n="landing.donate_tag">Donación voluntaria · único pago</div>
           <div class="dfr-heading">Poné<br>lo que<br><span>quieras.</span></div>
-          <p class="dfr-body">No hay monto mínimo ni monto correcto. Un café, lo que tengas, o nada. Vas a poder ingresar el monto que quieras al hacer clic.</p>
+          <p class="dfr-body" data-i18n="landing.donate_body">No hay monto mínimo ni monto correcto. Un café, lo que tengas, o nada. Vas a poder ingresar el monto que quieras al hacer clic.</p>
           <div class="dfr-suggestions">
-            <div class="dfr-sug-label">Sugerencias</div>
+            <div class="dfr-sug-label" data-i18n="landing.donate_sug_label">Sugerencias</div>
             <div class="dfr-chips">
               <div class="dfr-chip">$1</div>
               <div class="dfr-chip">$3</div>
               <div class="dfr-chip featured">$5</div>
               <div class="dfr-chip">$10</div>
-              <div class="dfr-chip">Lo que quieras →</div>
+              <div class="dfr-chip" data-i18n="landing.donate_custom">Lo que quieras →</div>
             </div>
           </div>
         </div>
         <a class="dfr-cta" href="https://rigflow.lemonsqueezy.com/checkout/buy/659bc63b-66a9-40aa-926d-543364a50a4b" target="_blank" rel="noopener noreferrer">
-          Apoyar RigFlow →
+          <span data-i18n="landing.donate_cta">Apoyar RigFlow →</span>
         </a>
       </div>
 
       <!-- Derecha: beneficios -->
       <div class="donate-free-right">
-        <div class="dfr-perks-head">Qué recibís</div>
+        <div class="dfr-perks-head" data-i18n="landing.donate_perks_head">Qué recibís</div>
         <ul class="dfr-perks">
           <li class="dfr-perk"><div class="perk-mark"></div>Tu nombre en los créditos de la app</li>
-          <li class="dfr-perk"><div class="perk-mark"></div>Posibilidad de sugerir features directamente</li>
-          <li class="dfr-perk"><div class="perk-mark"></div>Tus sugerencias tienen más peso en el roadmap</li>
-          <li class="dfr-perk"><div class="perk-mark"></div>La satisfacción de apoyar software libre e independiente</li>
+          <li class="dfr-perk"><div class="perk-mark"></div><span data-i18n="landing.perk2">Posibilidad de sugerir features directamente</span></li>
+          <li class="dfr-perk"><div class="perk-mark"></div><span data-i18n="landing.perk3">Tus sugerencias tienen más peso en el roadmap</span></li>
+          <li class="dfr-perk"><div class="perk-mark"></div><span data-i18n="landing.perk4">La satisfacción de apoyar software libre e independiente</span></li>
         </ul>
         <div class="dfr-note">
           El pago se procesa de forma segura a través de Lemon Squeezy.<br>
@@ -582,22 +584,21 @@
   </section>
 
   <section class="cta">
-    <div class="cta-eyebrow">Software libre · sin registro · sin límites</div>
+    <div class="cta-eyebrow" data-i18n="landing.cta_eyebrow">Software libre · sin registro · sin límites</div>
     <h2 class="cta-h2">Animate a<br><span>animar.</span></h2>
-    <p class="cta-sub">Corre en tu navegador. Tus archivos nunca salen de tu máquina.</p>
+    <p class="cta-sub" data-i18n="landing.cta_sub">Corre en tu navegador. Tus archivos nunca salen de tu máquina.</p>
     <div class="cta-actions">
-      <button class="btn-fire" onclick="window.location.href='dashboard.html'">Abrir RigFlow →</button>
-      <!-- Scrollea a la sección de donaciones -->
-      <a class="btn-outline" href="#apoyar">Apoyar el proyecto</a>
+      <button class="btn-fire" onclick="window.location.href='dashboard.html'" data-i18n="landing.cta_open">Abrir RigFlow →</button>
+      <a class="btn-outline" href="#apoyar" data-i18n="landing.cta_btn2">Apoyar el proyecto</a>
     </div>
   </section>
 
   <footer class="footer">
-    <span class="footer-copy">RigFlow © 2025 · Software libre</span>
+    <span class="footer-copy" data-i18n="landing.footer_copy">RigFlow © 2025 · Software libre</span>
     <div class="footer-links">
-      <a href="#" class="footer-link">Código fuente</a>
-      <a href="#" class="footer-link">Términos</a>
-      <a href="#" class="footer-link">Contacto</a>
+      <a href="#" class="footer-link" data-i18n="landing.footer_source">Código fuente</a>
+      <a href="#" class="footer-link" data-i18n="landing.footer_terms">Términos</a>
+      <a href="#" class="footer-link" data-i18n="landing.footer_contact">Contacto</a>
     </div>
   </footer>
 
@@ -615,6 +616,9 @@ if (window.top !== window.self) {
     // Sandbox cross-origin (ej: preview de editor) — no hacer nada
   }
 }
+</script>
+<script>
+i18nBootstrap('#i18n-toggle-target');
 </script>
 </body>
 </html>

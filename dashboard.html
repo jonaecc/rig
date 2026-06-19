@@ -21,6 +21,7 @@
   <link rel="apple-touch-icon" href="Sin_titulo.png">
 
 <title>RigFlow — Panel</title>
+  <script src="i18n.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Instrument+Sans:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -487,7 +488,7 @@
     RigFlow
   </div>
   <div class="topbar-spacer"></div>
-  <a href="rigflow_landing.html" class="topbar-btn">← Inicio</a>
+  <a href="rigflow_landing.html" class="topbar-btn" data-i18n="nav.home">← Inicio</a>
 </header>
 
 <!-- LAYOUT -->
@@ -495,25 +496,25 @@
 
   <!-- SIDEBAR -->
   <nav class="sidebar" role="navigation" aria-label="Navegación principal">
-    <div class="sidebar-section">Estudio</div>
+    <div class="sidebar-section" data-i18n="nav.studio">Estudio</div>
     <div class="nav-item active" id="nav-panel">
       <svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 2.5A1.5 1.5 0 012.5 1h3A1.5 1.5 0 017 2.5v3A1.5 1.5 0 015.5 7h-3A1.5 1.5 0 011 5.5v-3zm5.5 0A.5.5 0 006 2H2.5a.5.5 0 00-.5.5V5.5a.5.5 0 00.5.5H6a.5.5 0 00.5-.5V2.5zM9 2.5A1.5 1.5 0 0110.5 1h3A1.5 1.5 0 0115 2.5v3A1.5 1.5 0 0113.5 7h-3A1.5 1.5 0 019 5.5v-3zm5.5 0a.5.5 0 00-.5-.5H10.5a.5.5 0 00-.5.5V5.5a.5.5 0 00.5.5H14a.5.5 0 00.5-.5V2.5zM1 10.5A1.5 1.5 0 012.5 9h3A1.5 1.5 0 017 10.5v3A1.5 1.5 0 015.5 15h-3A1.5 1.5 0 011 13.5v-3zm5.5 0a.5.5 0 00-.5-.5H2.5a.5.5 0 00-.5.5V13.5a.5.5 0 00.5.5H6a.5.5 0 00.5-.5V10.5z"/></svg>
-      Panel
+      <span data-i18n="nav.panel">Panel</span>
     </div>
     <div class="nav-item" id="nav-scene" onclick="window.location.href='rigflow-scene.html'">
       <svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 2a1 1 0 011-1h12a1 1 0 011 1v12a1 1 0 01-1 1H2a1 1 0 01-1-1V2zm15 0a2 2 0 00-2-2H2a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V2zM5.5 4a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM4 9.5l2-3L8 9l2.5-4 3 5H4z"/></svg>
-      Editor de escenas
+      <span data-i18n="nav.scene_editor">Editor de escenas</span>
     </div>
     <div class="nav-item" id="nav-rig" onclick="window.location.href='rigflow-rig.html'">
       <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 4a.5.5 0 01.5.5V6a.5.5 0 01-1 0V4.5A.5.5 0 018 4zM3.732 5.732a.5.5 0 01.707 0l.915.914a.5.5 0 11-.708.708l-.914-.915a.5.5 0 010-.707zM2 10a.5.5 0 01.5-.5h1.586a.5.5 0 010 1H2.5A.5.5 0 012 10zm9.5 0a.5.5 0 01.5-.5h1.5a.5.5 0 010 1H12a.5.5 0 01-.5-.5zm.754-4.246a.389.389 0 00-.527-.02L8 9.456l-3.227-3.722a.39.39 0 00-.547-.02.375.375 0 00-.02.547l3.655 4.22a.5.5 0 00.277.157l.05.004a.5.5 0 00.396-.197l3.594-4.184a.375.375 0 00-.02-.501z"/></svg>
-      Editor de personajes
+      <span data-i18n="nav.char_editor">Editor de personajes</span>
     </div>
 
-    <div class="sidebar-section">Recursos</div>
+    <div class="sidebar-section" data-i18n="nav.resources">Recursos</div>
     <div class="nav-item">
       <svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 2.828c.885-.37 2.154-.769 3.388-.893 1.33-.134 2.458.063 3.112.752v9.746c-.935-.53-2.12-.603-3.213-.493-1.18.12-2.37.461-3.287.811V2.828zm7.5-.141c.654-.689 1.782-.886 3.112-.752 1.234.124 2.503.523 3.388.893v9.923c-.918-.35-2.107-.692-3.287-.81-1.094-.111-2.278-.039-3.213.492V2.687zM8 1.783C7.015.936 5.587.81 4.287.94c-1.514.153-3.042.672-3.994 1.105A.5.5 0 000 2.5v11a.5.5 0 00.707.455c.882-.4 2.303-.881 3.68-1.02 1.409-.142 2.59.087 3.223.877a.5.5 0 00.78 0c.633-.79 1.814-1.019 3.222-.877 1.378.139 2.8.62 3.681 1.02A.5.5 0 0016 13.5v-11a.5.5 0 00-.293-.455c-.952-.433-2.48-.952-3.994-1.105C10.413.809 8.985.936 8 1.783z"/></svg>
       Assets
-      <span class="nav-badge">Pronto</span>
+      <span class="nav-badge" data-i18n="nav.soon">Pronto</span>
     </div>
 
 
@@ -530,10 +531,10 @@
 
     <div class="greeting fade-in">
       <div class="greeting-text">
-        <h1 style="font-family:'Bebas Neue',sans-serif;font-size:2.2rem;letter-spacing:.04em;color:var(--text);line-height:1;margin-bottom:6px;">Tu estudio de animación</h1>
-        <p id="greeting-sub" style="font-family:'JetBrains Mono',monospace;font-size:.65rem;letter-spacing:.06em;color:var(--muted2);">Creá personajes y escenas — todo se guarda en este navegador.</p>
+        <h1 style="font-family:'Bebas Neue',sans-serif;font-size:2.2rem;letter-spacing:.04em;color:var(--text);line-height:1;margin-bottom:6px;"><span data-i18n="dash.greeting_h1">Tu estudio de animación</span></h1>
+        <p id="greeting-sub" style="font-family:'JetBrains Mono',monospace;font-size:.65rem;letter-spacing:.06em;color:var(--muted2);" data-i18n="dash.greeting_sub">Creá personajes y escenas — todo se guarda en este navegador.</p>
         <div style="display:flex;align-items:flex-start;gap:10px;margin-top:14px;padding:12px 14px;background:rgba(255,120,50,.04);border:1px solid rgba(255,120,50,.12);max-width:520px">
-          <span style="font-family:'JetBrains Mono',monospace;font-size:.6rem;color:rgba(255,120,50,.5);flex-shrink:0;margin-top:1px;letter-spacing:.08em;">NOTA</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:.6rem;color:rgba(255,120,50,.5);flex-shrink:0;margin-top:1px;letter-spacing:.08em;" data-i18n="dash.note_label">NOTA</span>
           <p style="font-family:'JetBrains Mono',monospace;font-size:.62rem;letter-spacing:.04em;color:rgba(232,228,220,.35);line-height:1.7;margin:0">
             Tus archivos se guardan en este navegador. Para usar en otra PC, exportá el personaje o escena desde el editor correspondiente.
             Arrastrá archivos <code style="color:rgba(232,228,220,.25);font-size:.6rem">.rfchar</code> o <code style="color:rgba(232,228,220,.25);font-size:.6rem">.rfscene</code> acá para importarlos.
@@ -542,7 +543,7 @@
       </div>
       <button class="new-scene-btn" onclick="window.location.href='rigflow-scene.html'">
         <svg viewBox="0 0 16 16" fill="currentColor" width="13" height="13"><path d="M8 4a.5.5 0 01.5.5v3h3a.5.5 0 010 1h-3v3a.5.5 0 01-1 0v-3h-3a.5.5 0 010-1h3v-3A.5.5 0 018 4z"/></svg>
-        <span>Nueva escena</span>
+        <span data-i18n="dash.new_scene">Nueva escena</span>
       </button>
     </div>
 
@@ -552,7 +553,7 @@
         <div class="stat-icon" aria-hidden="true">
           <svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 2a1 1 0 011-1h12a1 1 0 011 1v12a1 1 0 01-1 1H2a1 1 0 01-1-1V2zm15 0a2 2 0 00-2-2H2a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V2zM5.5 4a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM4 9.5l2-3L8 9l2.5-4 3 5H4z"/></svg>
         </div>
-        <div class="stat-label">Escenas</div>
+        <div class="stat-label" data-i18n="dash.stat_scenes">Escenas</div>
         <div class="stat-value" id="stat-scenes">—</div>
         <div class="stat-sub" id="stat-scenes-sub"><span class="loader"></span></div>
       </div>
@@ -560,7 +561,7 @@
         <div class="stat-icon" aria-hidden="true">
           <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 4a.5.5 0 01.5.5V6a.5.5 0 01-1 0V4.5A.5.5 0 018 4zM3.732 5.732a.5.5 0 01.707 0l.915.914a.5.5 0 11-.708.708l-.914-.915a.5.5 0 010-.707zM2 10a.5.5 0 01.5-.5h1.586a.5.5 0 010 1H2.5A.5.5 0 012 10zm9.5 0a.5.5 0 01.5-.5h1.5a.5.5 0 010 1H12a.5.5 0 01-.5-.5z"/></svg>
         </div>
-        <div class="stat-label">Personajes</div>
+        <div class="stat-label" data-i18n="dash.stat_chars">Personajes</div>
         <div class="stat-value" id="stat-chars">—</div>
         <div class="stat-sub">en tu biblioteca</div>
       </div>
@@ -568,7 +569,7 @@
         <div class="stat-icon" aria-hidden="true">
           <svg viewBox="0 0 16 16" fill="currentColor"><path d="M11.534 7h3.932a.25.25 0 01.192.41l-1.966 2.36a.25.25 0 01-.384 0l-1.966-2.36a.25.25 0 01.192-.41zm-11 2h3.932a.25.25 0 00.192-.41L2.692 6.23a.25.25 0 00-.384 0L.342 8.59A.25.25 0 00.534 9z"/><path fill-rule="evenodd" d="M8 3c-1.552 0-2.94.707-3.857 1.818a.5.5 0 11-.771-.636A6.002 6.002 0 0115.5 8a.5.5 0 01-1 0 5 5 0 00-6.5-4.795V4.5a.5.5 0 01-1 0V3.5a.5.5 0 01.5-.5H8zm1.833 8.75v-1a.5.5 0 00-1 0v1H7.5a.5.5 0 000 1h2a.5.5 0 000-1H8.833z"/></svg>
         </div>
-        <div class="stat-label">Duración total</div>
+        <div class="stat-label" data-i18n="dash.stat_duration">Duración total</div>
         <div class="stat-value" id="stat-duration">0s</div>
         <div class="stat-sub">de animación</div>
       </div>
@@ -580,25 +581,25 @@
       <!-- SCENES -->
       <div>
         <div class="section-header">
-          <div class="section-title">Mis escenas</div>
-          <button class="section-link" id="refresh-scenes">↻ Actualizar</button>
+          <div class="section-title" data-i18n="dash.my_scenes">Mis escenas</div>
+          <button class="section-link" id="refresh-scenes" data-i18n="dash.refresh">↻ Actualizar</button>
         </div>
         <div class="scenes-panel" id="scene-list">
           <div class="empty-scenes">
             <span class="loader"></span>
-            <p>Cargando tus escenas...</p>
+            <p data-i18n="dash.loading_scenes">Cargando tus escenas...</p>
           </div>
         </div>
 
         <!-- CHARACTERS -->
         <div class="section-header" style="margin-top:28px">
-          <div class="section-title">Mis personajes</div>
-          <button class="section-link" id="refresh-chars">↻ Actualizar</button>
+          <div class="section-title" data-i18n="dash.my_chars">Mis personajes</div>
+          <button class="section-link" id="refresh-chars" data-i18n="dash.refresh">↻ Actualizar</button>
         </div>
         <div class="scenes-panel" id="char-list-db">
           <div class="empty-scenes">
             <span class="loader"></span>
-            <p>Cargando tus personajes...</p>
+            <p data-i18n="dash.loading_chars">Cargando tus personajes...</p>
           </div>
         </div>
       </div>
@@ -617,8 +618,8 @@
                 <svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 2a1 1 0 011-1h12a1 1 0 011 1v12a1 1 0 01-1 1H2a1 1 0 01-1-1V2zm15 0a2 2 0 00-2-2H2a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V2z"/></svg>
               </div>
               <div class="qa-text">
-                <div class="qa-label">Editor de escenas</div>
-                <div class="qa-sub">Crea y anima tus escenas</div>
+                <div class="qa-label" data-i18n="dash.qa_scene_label">Editor de escenas</div>
+                <div class="qa-sub" data-i18n="dash.qa_scene_sub">Crea y anima tus escenas</div>
               </div>
               <svg class="qa-arrow" viewBox="0 0 16 16" fill="currentColor" width="12" height="12"><path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 01.708 0l6 6a.5.5 0 010 .708l-6 6a.5.5 0 01-.708-.708L10.293 8 4.646 2.354a.5.5 0 010-.708z"/></svg>
             </div>
@@ -627,8 +628,8 @@
                 <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 4a.5.5 0 01.5.5V6a.5.5 0 01-1 0V4.5A.5.5 0 018 4zM3.732 5.732a.5.5 0 01.707 0l.915.914a.5.5 0 11-.708.708l-.914-.915a.5.5 0 010-.707z"/></svg>
               </div>
               <div class="qa-text">
-                <div class="qa-label">Editor de personajes</div>
-                <div class="qa-sub">Diseña y rig tu personaje</div>
+                <div class="qa-label" data-i18n="dash.qa_char_label">Editor de personajes</div>
+                <div class="qa-sub" data-i18n="dash.qa_char_sub">Diseña y rig tu personaje</div>
               </div>
               <svg class="qa-arrow" viewBox="0 0 16 16" fill="currentColor" width="12" height="12"><path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 01.708 0l6 6a.5.5 0 010 .708l-6 6a.5.5 0 01-.708-.708L10.293 8 4.646 2.354a.5.5 0 010-.708z"/></svg>
             </div>
@@ -687,7 +688,7 @@ async function loadStats() {
     if ($el('stat-chars'))     $el('stat-chars').textContent     = s.characters;
     if ($el('stat-duration'))  $el('stat-duration').textContent  = fmtDuration(s.totalDuration);
     if ($el('stat-scenes-sub')) $el('stat-scenes-sub').textContent =
-      s.scenes === 1 ? 'escena guardada' : 'escenas guardadas';
+      s.scenes === 1 ? t('dash.scenes_saved_1') : t('dash.scenes_saved_n');
   } catch(e) { console.warn('[MF] stats error:', e); }
 }
 
@@ -695,13 +696,13 @@ async function loadStats() {
 async function loadScenes() {
   const list = $el('scene-list');
   if (!list) return;
-  list.innerHTML = '<div class="empty-scenes"><span class="loader"></span><p>Cargando...</p></div>';
+  list.innerHTML = '<div class="empty-scenes"><span class="loader"></span><p>' + t('dash.loading_scenes') + '</p></div>';
   try {
     const scenes = await LocalDB.listScenes();
     if (!scenes.length) {
       list.innerHTML = `<div class="empty-scenes">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="28" height="28" style="color:rgba(232,230,224,.25)"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/></svg>
-        <p>No hay escenas aún.<br><a href="rigflow-scene.html" style="color:#ff7832;text-decoration:none">Crear primera escena →</a></p>
+        <p>${t('dash.no_scenes')}<br><a href="rigflow-scene.html" style="color:#ff7832;text-decoration:none">${t('dash.create_first_scene')}</a></p>
       </div>`;
       return;
     }
@@ -723,8 +724,8 @@ async function loadScenes() {
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;flex-shrink:0">
-          <button onclick="openScene(${s.id})" class="card-btn">ABRIR</button>
-          <button onclick="deleteScene(${s.id},this)" class="card-btn danger">✕</button>
+          <button onclick="openScene(${s.id})" class="card-btn">${t('dash.btn_open')}</button>
+          <button onclick="deleteScene(${s.id},this)" class="card-btn danger">${t('dash.btn_delete')}</button>
         </div>`;
       list.appendChild(card);
     });
@@ -738,13 +739,13 @@ async function loadScenes() {
 async function loadChars() {
   const list = $el('char-list-db');
   if (!list) return;
-  list.innerHTML = '<div class="empty-scenes"><span class="loader"></span><p>Cargando...</p></div>';
+  list.innerHTML = '<div class="empty-scenes"><span class="loader"></span><p>' + t('dash.loading_chars') + '</p></div>';
   try {
     const chars = await LocalDB.listCharacters();
     if (!chars.length) {
       list.innerHTML = `<div class="empty-scenes">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="28" height="28" style="color:rgba(232,230,224,.25)"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0"/></svg>
-        <p>No hay personajes aún.<br><a href="rigflow-rig.html" style="color:#ff7832;text-decoration:none">Crear primer personaje →</a></p>
+        <p>${t('dash.no_chars')}<br><a href="rigflow-rig.html" style="color:#ff7832;text-decoration:none">${t('dash.create_first_char')}</a></p>
       </div>`;
       return;
     }
@@ -763,13 +764,13 @@ async function loadChars() {
               ${c.isDefaultSample ? '<span style="font-family:\'JetBrains Mono\',monospace;font-size:.5rem;letter-spacing:.1em;padding:1px 6px;background:rgba(255,120,50,.1);color:var(--acc);border:1px solid rgba(255,120,50,.25)">EJEMPLO</span>' : ''}
             </div>
           <div class="scene-meta-row">
-            <span>${c.partCount} partes</span>
-            <span>${c.animCount} animaciones</span>
+            <span>${c.partCount} ${t('dash.parts')}</span>
+            <span>${c.animCount} ${t('dash.anims')}</span>
             <span>${fmtDate(c.updatedAt)}</span>
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;flex-shrink:0">
-          <button onclick="openChar(${c.id})" class="card-btn">ABRIR</button>
+          <button onclick="openChar(${c.id})" class="card-btn">${t('dash.btn_open')}</button>
           <button onclick="deleteChar(${c.id},this)" class="card-btn danger">✕</button>
         </div>`;
       list.appendChild(card);
@@ -784,30 +785,30 @@ async function loadChars() {
 async function openScene(id) {
   try {
     const data = await LocalDB.loadScene(id);
-    if (!data) { alert('No se encontró la escena.'); return; }
+    if (!data) { alert(t('dash.err_no_scene')); return; }
     sessionStorage.setItem('mf_open_scene', JSON.stringify(data));
     window.location.href = 'rigflow-scene.html';
-  } catch(e) { alert('Error al abrir la escena: ' + e.message); }
+  } catch(e) { alert(t('dash.err_open_scene') + e.message); }
 }
 
 async function openChar(id) {
   try {
     const data = await LocalDB.loadCharacter(id);
-    if (!data) { alert('No se encontró el personaje.'); return; }
+    if (!data) { alert(t('dash.err_no_char')); return; }
     sessionStorage.setItem('mf_open_character', JSON.stringify(data));
     window.location.href = 'rigflow-rig.html';
-  } catch(e) { alert('Error al abrir el personaje: ' + e.message); }
+  } catch(e) { alert(t('dash.err_open_char') + e.message); }
 }
 
 // ── Eliminar ──────────────────────────────────────────────────────
 async function deleteScene(id, btn) {
-  if (!confirm('¿Eliminar esta escena? No se puede deshacer.')) return;
+  if (!confirm(t('dash.confirm_del_scene'))) return;
   await LocalDB.deleteScene(id);
   btn.closest('.scene-card').remove();
   loadStats();
 }
 async function deleteChar(id, btn) {
-  if (!confirm('¿Eliminar este personaje? No se puede deshacer.')) return;
+  if (!confirm(t('dash.confirm_del_char'))) return;
   await LocalDB.deleteCharacter(id);
   btn.closest('.scene-card').remove();
   loadStats();
@@ -859,7 +860,7 @@ function initNewsletter() {
       && email.length <= 254
       && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
     if (!emailValid) {
-      msg.textContent = 'Ingresá un email válido'; msg.style.color = '#fb7185'; return;
+      msg.textContent = t('dash.subscribe_err'); msg.style.color = '#fb7185'; return;
     }
 
     btn.disabled = true; btn.textContent = '...'; msg.textContent = '';
@@ -881,9 +882,9 @@ function initNewsletter() {
         }
       }
       emailEl.value = '';
-      msg.textContent = '✓ ¡Gracias! Te avisaremos cuando haya novedades.';
+      msg.textContent = t('dash.subscribe_ok');
       msg.style.color = '#ff7832';
-    } finally { btn.disabled = false; btn.textContent = 'SUSCRIBIRME'; }
+    } finally { btn.disabled = false; btn.textContent = t('dash.subscribe_btn'); }
   });
 }
 
@@ -915,7 +916,7 @@ initNewsletter();
 </script>
   <div id="drop-overlay" style="display:none;position:fixed;inset:0;background:rgba(10,10,10,.88);z-index:99999;flex-direction:column;align-items:center;justify-content:center;gap:16px;backdrop-filter:blur(4px)">
     <div style="font-size:3rem">📂</div>
-    <div style="font-family:'JetBrains Mono',monospace;font-size:.75rem;letter-spacing:2px;color:#ff7832">SOLTÁ PARA IMPORTAR</div>
+    <div style="font-family:'JetBrains Mono',monospace;font-size:.75rem;letter-spacing:2px;color:#ff7832"><span data-i18n="dash.drop_import">SOLTÁ PARA IMPORTAR</span></div>
     <div style="font-family:'Instrument Sans',sans-serif;font-size:.8rem;color:rgba(232,230,224,.4)">.rfchar · .rfscene · .json</div>
   </div>
 <script>
@@ -930,6 +931,9 @@ if (window.top !== window.self) {
     // Sandbox cross-origin (ej: preview de editor) — no hacer nada
   }
 }
+</script>
+<script>
+i18nBootstrap('#i18n-toggle-target');
 </script>
 </body>
 </html>

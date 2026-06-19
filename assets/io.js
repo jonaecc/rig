@@ -207,7 +207,9 @@ const CustomAnim = (() => {
     if (el) el.textContent = val.toFixed(1) + '/s';
   }
 
-  return { getCurrentName, newAnim, saveFrame, deleteFrame, selectFrame, togglePlay, clear, saveAnimation, buildList, setSpeed };
+  function setCurrentName(name) { _currentName = name; }
+
+  return { getCurrentName, setCurrentName, newAnim, saveFrame, deleteFrame, selectFrame, togglePlay, clear, saveAnimation, buildList, setSpeed };
 })();
 
 
@@ -443,29 +445,47 @@ var AnimIO = window.AnimIO = (() => {
 
     // Cargar automáticamente la primera animación importada en el editor principal
     if (firstPreset) {
-      // Detener cualquier reproducción anterior
+      // Detener toda reproducción — igual que newAnim() para garantizar estado limpio
       AnimController.stop();
       PresetPlayer.forceStop();
+
+      // Actualizar _currentPreset en PresetPlayer para que onEnterAnimMode()
+      // (llamado por setMode o re-renders futuros) no pise _current con el preset anterior.
+      // Sin esto hay condición de carrera: PresetPlayer recuerda ej. 'walk' y lo reimpondría.
+      PresetPlayer.setCurrentPreset(firstPreset);
 
       // Apuntar el editor principal a esta animación
       KeyframeSystem._setCurrentSilent(firstPreset);
 
-      // Actualizar el campo de nombre en el panel de creación
+      // Actualizar el campo de nombre en el panel de creación y el estado interno de CustomAnim.
+      // CRÍTICO: CustomAnim._currentName es privado — sin este setter, buildList() lee
+      // 'mi_animacion' en lugar de firstPreset y muestra la lista vacía.
       const caName = document.getElementById('ca-name');
       if (caName) caName.value = firstPreset;
+      CustomAnim.setCurrentName(firstPreset);
 
-      // Reconstruir la lista de frames y el panel KF
-      CustomAnim.buildList();
-      KeyframeSystem.buildKFList();
-      AnimRenderer.drawFrozenFrame();
-
-      // Actualizar el indicador de frame
-      AnimController.updateFrameIndicator();
+      // Resetear botones de transporte al estado parado
+      const ppBtn = document.getElementById('btn-play-pause');
+      if (ppBtn) { ppBtn.textContent='▶'; ppBtn.classList.remove('active'); }
+      const caBtn = document.getElementById('ca-play-btn');
+      if (caBtn) caBtn.textContent='▶';
     }
 
     UI.closeModal('modal-import-anim');
-    // Cambiar a modo ANIMATE para que el usuario vea el editor principal
-    if (App.mode !== 'preview') UI.setMode('preview');
+
+    // Cambiar a modo ANIMATE o sincronizar si ya estamos ahí.
+    // setMode('preview') llama onEnterAnimMode() -> ahora _currentPreset ya es firstPreset,
+    // así que no hay riesgo de que vuelva a poner el preset anterior.
+    // Si ya estamos en preview, reconstruir la UI directamente sin disparar startPlaying().
+    if (App.mode !== 'preview') {
+      UI.setMode('preview');
+    } else if (firstPreset) {
+      CustomAnim.buildList();
+      KeyframeSystem.buildKFList();
+      AnimRenderer.drawFrozenFrame();
+      AnimController.updateFrameIndicator();
+    }
+
     const countMsg = importedCount > 1 ? ` (${importedCount} animaciones — editando "${firstPreset}")` : '';
     UI.toast(`✓ Animación importada${countMsg}`);
   }

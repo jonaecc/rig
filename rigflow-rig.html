@@ -425,6 +425,7 @@ body::after {
   );
 }
 </style>
+<script src="i18n.js"></script>
 </head>
 <body>
 
@@ -434,10 +435,10 @@ body::after {
   <div class="logo" style="font-family:'Bebas Neue',sans-serif;letter-spacing:.1em;font-size:1.1rem"><img src="Sin_titulo.png" alt="RigFlow" style="height:28px;width:auto;display:block;"><span>RigFlow <sup>RIG v4</sup></span></div>
   <div class="sep"></div>
   <div class="tab-group">
-    <button class="tab active" id="tab-edit"    onclick="UI.setMode('edit')">① EDITAR</button>
-    <button class="tab"        id="tab-preview" onclick="UI.setMode('preview')">② ANIMATE</button>
-    <button class="tab"        id="tab-head"    onclick="UI.setMode('head')">③ HEAD</button>
-    <button class="tab"        id="tab-parts"   onclick="UI.setMode('parts')">④ PARTES</button>
+    <button class="tab active" id="tab-edit"    onclick="UI.setMode('edit')" data-i18n="rig.tab_edit">① EDITAR</button>
+    <button class="tab"        id="tab-preview" onclick="UI.setMode('preview')" data-i18n="rig.tab_animate">② ANIMATE</button>
+    <button class="tab"        id="tab-head"    onclick="UI.setMode('head')" data-i18n="rig.tab_head">③ HEAD</button>
+    <button class="tab"        id="tab-parts"   onclick="UI.setMode('parts')" data-i18n="rig.tab_parts">④ PARTES</button>
   </div>
   <div class="live-badge" id="live-badge"><div class="live-dot"></div>LIVE</div>
   <div class="spacer"></div>
@@ -445,14 +446,14 @@ body::after {
 
     <!-- ── PERSONAJE DROPDOWN ── -->
     <div class="mf-dropdown" id="dd-char">
-      <button class="top-btn mf-dd-trigger" onclick="MFMenu.toggle('dd-char')">PERSONAJE ▾</button>
+      <button class="top-btn mf-dd-trigger" onclick="MFMenu.toggle('dd-char')" data-i18n="rig.menu_char">PERSONAJE ▾</button>
       <div class="mf-dd-panel" id="dd-char-panel">
         <div class="mf-dd-section">ARCHIVO</div>
-        <button class="mf-dd-item" onclick="MFMenu.saveToLibrary()" style="color:var(--acc);font-weight:500">📌 Guardar en biblioteca</button>
+        <button class="mf-dd-item" onclick="MFMenu.saveToLibrary()" style="color:var(--acc);font-weight:500" data-i18n="rig.save_lib">📌 Guardar en biblioteca</button>
         <div class="mf-dd-sep"></div>
-        <button class="mf-dd-item" onclick="loadSampleCharacter();MFMenu.close()" style="color:var(--acc3);font-weight:500">👁 Ver personaje ejemplo</button>
-        <button class="mf-dd-item" onclick="CharIO.openImport();MFMenu.close()">⬆ Importar .rfchar</button>
-        <button class="mf-dd-item" onclick="CharIO.export();MFMenu.close()">⬇ Exportar .rfchar</button>
+        <button class="mf-dd-item" onclick="loadSampleCharacter();MFMenu.close()" style="color:var(--acc3);font-weight:500" data-i18n="rig.view_example">👁 Ver personaje ejemplo</button>
+        <button class="mf-dd-item" onclick="CharIO.openImport();MFMenu.close()" data-i18n="rig.import_rfchar">⬆ Importar .rfchar</button>
+        <button class="mf-dd-item" onclick="CharIO.export();MFMenu.close()" data-i18n="rig.export_rfchar">⬇ Exportar .rfchar</button>
         <div class="mf-dd-sep"></div>
 
       </div>
@@ -460,17 +461,17 @@ body::after {
 
     <!-- ── ANIMACIÓN DROPDOWN ── -->
     <div class="mf-dropdown" id="dd-anim">
-      <button class="top-btn mf-dd-trigger" onclick="MFMenu.toggle('dd-anim')">ANIMACIÓN ▾</button>
+      <button class="top-btn mf-dd-trigger" onclick="MFMenu.toggle('dd-anim')" data-i18n="rig.menu_anim">ANIMACIÓN ▾</button>
       <div class="mf-dd-panel" id="dd-anim-panel">
         <div class="mf-dd-section">ARCHIVO</div>
-        <button class="mf-dd-item" onclick="AnimIO.openImport();MFMenu.close()">⬆ Importar .json</button>
-        <button class="mf-dd-item success" onclick="AnimIO.export();MFMenu.close()">⬇ Exportar .json</button>
+        <button class="mf-dd-item" onclick="AnimIO.openImport();MFMenu.close()" data-i18n="rig.import_json">⬆ Importar .json</button>
+        <button class="mf-dd-item success" onclick="AnimIO.export();MFMenu.close()" data-i18n="rig.export_json">⬇ Exportar .json</button>
       </div>
     </div>
 
     <!-- ── EXPORTAR DROPDOWN ── -->
     <div class="mf-dropdown" id="dd-export">
-      <button class="top-btn mf-dd-trigger" style="border-color:rgba(255,120,50,.35);color:var(--acc)" onclick="MFMenu.toggle('dd-export')">EXPORTAR ▾</button>
+      <button class="top-btn mf-dd-trigger" style="border-color:rgba(255,120,50,.35);color:var(--acc)" onclick="MFMenu.toggle('dd-export')" data-i18n="rig.menu_export">EXPORTAR ▾</button>
       <div class="mf-dd-panel" id="dd-export-panel" style="min-width:230px">
         <div class="mf-dd-section">FORMATOS DE MOTOR</div>
         <button class="mf-dd-item" onclick="MFMenu.doExport('spine')">
@@ -544,7 +545,7 @@ body::after {
       <canvas id="anim-canvas" width="600" height="640"></canvas>
     </div>
     <div class="zoom-bar" id="zoom-bar">
-      <label>ZOOM</label>
+      <label data-i18n="rig.zoom">ZOOM</label>
       <input type="range" id="zoom-slider" min="50" max="300" value="100" oninput="UI.setZoom(this.value)">
       <span id="zoom-val">100%</span>
       <button class="zoom-btn" onclick="UI.setZoom(100)">1:1</button>
@@ -555,20 +556,20 @@ body::after {
     <!-- Context menu -->
     <div id="ctx-menu">
       <div class="ctx-part-label" id="ctx-part-label">TORSO</div>
-      <div class="ctx-sub-label">TRANSFORMAR</div>
-      <button class="ctx-item" id="ctx-move"    onclick="EditMode.setTool('move')"   ><span class="ctx-icon">✥</span>Mover</button>
-      <button class="ctx-item" id="ctx-rotate"  onclick="EditMode.setTool('rotate')" ><span class="ctx-icon">↻</span>Rotar</button>
+      <div class="ctx-sub-label" data-i18n="rig.transform">TRANSFORMAR</div>
+      <button class="ctx-item" id="ctx-move"    onclick="EditMode.setTool('move')"   ><span class="ctx-icon">✥</span data-i18n="rig.move">Mover</button>
+      <button class="ctx-item" id="ctx-rotate"  onclick="EditMode.setTool('rotate')" ><span class="ctx-icon">↻</span data-i18n="rig.rotate">Rotar</button>
       <div class="ctx-sep"></div>
-      <div class="ctx-sub-label">ESPEJO</div>
-      <button class="ctx-item" id="ctx-fliph"   onclick="EditMode.flipPart('h')"     ><span class="ctx-icon">⇄</span>Invertir horizontal</button>
-      <button class="ctx-item" id="ctx-flipv"   onclick="EditMode.flipPart('v')"     ><span class="ctx-icon">⇅</span>Invertir vertical</button>
+      <div class="ctx-sub-label" data-i18n="rig.mirror">ESPEJO</div>
+      <button class="ctx-item" id="ctx-fliph"   onclick="EditMode.flipPart('h')"     ><span class="ctx-icon">⇄</span data-i18n="rig.flip_h">Invertir horizontal</button>
+      <button class="ctx-item" id="ctx-flipv"   onclick="EditMode.flipPart('v')"     ><span class="ctx-icon">⇅</span data-i18n="rig.flip_v">Invertir vertical</button>
       <div class="ctx-sep"></div>
-      <div class="ctx-sub-label">PUNTOS DE CONTROL</div>
-      <button class="ctx-item" id="ctx-pivot"   onclick="EditMode.enterPointMode('pivot')"  ><span class="ctx-icon">⊕</span>Marcar Pivot…</button>
+      <div class="ctx-sub-label" data-i18n="rig.control_pts">PUNTOS DE CONTROL</div>
+      <button class="ctx-item" id="ctx-pivot"   onclick="EditMode.enterPointMode('pivot')"  ><span class="ctx-icon">⊕</span data-i18n="rig.mark_pivot_btn">Marcar Pivot…</button>
     </div>
 
     <!-- Edit mode tool indicator -->
-    <div class="edit-tool-indicator hidden" id="edit-tool-indicator">SELECCIONÁ UNA PARTE</div>
+    <div class="edit-tool-indicator hidden" id="edit-tool-indicator" data-i18n="rig.select_part">SELECCIONÁ UNA PARTE</div>
 
     <!-- Panel PARTES — variantes y FFD por parte -->
     <div id="parts-panel" style="display:none;position:absolute;inset:0;background:rgba(13,13,15,.96);overflow-y:auto;padding:14px 12px;z-index:5;">
@@ -604,7 +605,7 @@ body::after {
       <!-- Controles -->
       <div class="ha-controls">
         <div class="ha-speed-row">
-          <span class="ha-speed-label">VELOCIDAD</span>
+          <span class="ha-speed-label" data-i18n="rig.speed">VELOCIDAD</span>
           <input type="range" id="ha-speed" min="1" max="20" value="6" style="flex:1;accent-color:var(--acc2)"
             oninput="HeadAnimSystem.setSpeed(this.value/10); document.getElementById('ha-speed-val').textContent=(this.value/10).toFixed(1)+'/s'">
           <b id="ha-speed-val" style="font-size:.58rem;color:var(--acc2);min-width:36px;text-align:right">0.6/s</b>
@@ -616,7 +617,7 @@ body::after {
           <span id="ha-active-mood-display" style="font-size:.6rem;color:var(--acc2)">😐 NORMAL</span>
         </div>
         <div class="ha-talk-row" style="margin-top:2px">
-          <span style="font-size:.56rem;color:var(--muted)">HABLANDO</span>
+          <span style="font-size:.56rem;color:var(--muted)" data-i18n="rig.talking">HABLANDO</span>
           <button id="ha-talk-btn" onclick="HeadAnimSystem.toggleTalking()"
             style="background:#ff606033;color:#ff9999;border:1px solid #ff606066;font-family:'Instrument Sans',sans-serif;font-size:.6rem;font-weight:700;padding:2px 10px;border-radius:5px;cursor:pointer">
             OFF
@@ -625,7 +626,7 @@ body::after {
       </div>
 
       <div class="ha-info" style="margin-top:10px">
-        <b>Cómo funciona:</b><br>
+        <b data-i18n="rig.how_works">Cómo funciona:</b><br>
         · Slot 1 = boca cerrada (reposo)<br>
         · Slots 2–4 = posiciones de habla<br>
         · Al hablar se itera entre slots 1→4<br>
@@ -634,7 +635,7 @@ body::after {
 
       <!-- Preview de la cabeza actual -->
       <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
-        <div style="font-size:.5rem;color:var(--muted);letter-spacing:2px;margin-bottom:6px">PREVIEW</div>
+        <div style="font-size:.5rem;color:var(--muted);letter-spacing:2px;margin-bottom:6px" data-i18n="rig.preview">PREVIEW</div>
         <canvas id="ha-preview-canvas" width="160" height="160"
           style="display:block;margin:0 auto;border:1px solid var(--border);border-radius:2px;background:rgba(255,255,255,.03)">
         </canvas>
@@ -645,16 +646,16 @@ body::after {
   <div class="right-panel">
     <!-- Custom Animation Creator -->
     <div class="custom-anim-section" id="custom-anim-section">
-      <div class="panel-title" style="padding:10px 12px 8px"><span>✦ CREAR ANIMACIÓN</span></div>
+      <div class="panel-title" style="padding:10px 12px 8px"><span data-i18n="rig.create_anim">✦ CREAR ANIMACIÓN</span></div>
       <div style="padding:10px 12px">
         <div class="ca-instructions">
-          <b>Flujo de trabajo:</b><br>
+          <b data-i18n="rig.workflow">Flujo de trabajo:</b><br>
           1· Dale un nombre · 2· Posicioná el personaje<br>
-          3· <b>＋ Guardar pose</b> · 4· Repetí · 5· <b>▶ Preview</b>
+          3· <b data-i18n="rig.save_pose">＋ Guardar pose</b> · 4· Repetí · 5· <b data-i18n="rig.preview_btn">▶ Preview</b>
         </div>
         <div class="ca-header">
           <input class="ca-name-input" id="ca-name" placeholder="Nombre…" value="mi_animacion">
-          <button class="ca-new-btn" onclick="CustomAnim.newAnim()">⊕ Nueva</button>
+          <button class="ca-new-btn" onclick="CustomAnim.newAnim()" data-i18n="rig.new_anim">⊕ Nueva</button>
         </div>
         <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">
           <span style="font-size:.68rem;color:var(--muted);white-space:nowrap">
@@ -687,19 +688,16 @@ body::after {
     <!-- Accordions -->
     <div id="rp-accordion">
       <div class="acc-section">
-        <button class="acc-header" onclick="UI.accToggle(this)"><span>⊞ Orden de capas</span><span class="acc-arrow">▾</span></button>
+        <button class="acc-header" onclick="UI.accToggle(this)"><span data-i18n="rig.layer_order">⊞ Orden de capas</span><span class="acc-arrow">▾</span></button>
         <div class="acc-body"><div class="layer-list" id="layer-list"></div></div>
       </div>
       <div class="acc-section">
-        <button class="acc-header" onclick="UI.accToggle(this)"><span>▶ Animaciones predefinidas</span><span class="acc-arrow">▾</span></button>
+        <button class="acc-header" onclick="UI.accToggle(this)"><span data-i18n="rig.preset_anims">▶ Animaciones predefinidas</span><span class="acc-arrow">▾</span></button>
         <div class="acc-body">
           <div class="anim-preset-grid">
-            <button class="anim-preset-btn active" onclick="PresetPlayer.selectPreset('walk')"  id="preset-walk">🚶 CAMINAR</button>
-            <button class="anim-preset-btn"        onclick="PresetPlayer.selectPreset('idle')"  id="preset-idle">😐 IDLE</button>
-            <button class="anim-preset-btn"        onclick="PresetPlayer.selectPreset('run')"   id="preset-run">🏃 CORRER</button>
-            <button class="anim-preset-btn"        onclick="PresetPlayer.selectPreset('fight')" id="preset-fight">👊 PELEAR</button>
-            <button class="anim-preset-btn"        onclick="PresetPlayer.selectPreset('jump')"  id="preset-jump">⬆ SALTAR</button>
-            <button class="anim-preset-btn"        onclick="PresetPlayer.selectPreset('dance')" id="preset-dance">💃 BAILAR</button>
+            <button class="anim-preset-btn active" onclick="PresetPlayer.selectPreset('idle')"    id="preset-idle">😐 IDLE</button>
+            <button class="anim-preset-btn"        onclick="PresetPlayer.selectPreset('Caminar')" id="preset-Caminar">🚶 CAMINAR</button>
+            <button class="anim-preset-btn"        onclick="PresetPlayer.selectPreset('Saltar')"  id="preset-Saltar">⬆ SALTAR</button>
           </div>
           <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
             <span style="font-size:.62rem;color:var(--muted);white-space:nowrap">Vel.</span>
@@ -721,14 +719,14 @@ body::after {
     <div class="kf-section" id="kf-section" style="display:none">
       <div class="kf-toolbar">
         <div class="kf-preset-tabs" id="kf-preset-tabs"></div>
-        <button class="kf-add-btn" onclick="KeyframeSystem.addKeyframe()">⊕ FRAME</button>
+        <button class="kf-add-btn" onclick="KeyframeSystem.addKeyframe()" data-i18n="rig.add_frame">⊕ FRAME</button>
       </div>
       <div class="kf-transport">
         <button class="kf-tbtn" onclick="document.getElementById('imp-frame-editor').style.display!=='none'?ImportedAnimEditor.stepFrame(-1):PoseEditor.stepFrame(-1)">◀</button>
         <button class="kf-tbtn active" id="btn-play-pause" onclick="AnimController.togglePlayPause()">⏸</button>
         <button class="kf-tbtn" onclick="document.getElementById('imp-frame-editor').style.display!=='none'?ImportedAnimEditor.stepFrame(1):PoseEditor.stepFrame(1)">▶</button>
-        <div class="kf-frame-ind" id="frame-indicator">● LIVE</div>
-        <button class="kf-tbtn" onclick="KeyframeSystem.sortKeyframes()">↕ SORT</button>
+        <div class="kf-frame-ind" id="frame-indicator" data-i18n="rig.live_btn">● LIVE</div>
+        <button class="kf-tbtn" onclick="KeyframeSystem.sortKeyframes()" data-i18n="rig.sort">↕ SORT</button>
       </div>
       <div class="kf-list-wrap" id="kf-list"></div>
     </div>
@@ -772,8 +770,8 @@ body::after {
       </div>
     </div>
     <div class="modal-foot">
-      <button class="modal-btn" onclick="UI.closeModal('modal-save-library')">Cancelar</button>
-      <button class="modal-btn primary" onclick="window._mfConfirmSaveToLibrary()">📌 GUARDAR</button>
+      <button class="modal-btn" onclick="UI.closeModal('modal-save-library')" data-i18n="rig.cancel">Cancelar</button>
+      <button class="modal-btn primary" onclick="window._mfConfirmSaveToLibrary()" data-i18n="rig.save_btn">📌 GUARDAR</button>
     </div>
   </div>
 </div>
@@ -786,9 +784,9 @@ body::after {
       <div class="modal-row"><div class="modal-label">JSON del personaje</div><textarea class="modal-textarea" id="export-char-json" readonly></textarea></div>
     </div>
     <div class="modal-foot">
-      <button class="modal-btn" onclick="UI.closeModal('modal-export-char')">Cerrar</button>
-      <button class="modal-btn primary" onclick="CharIO.download()">⬇ DESCARGAR .rfchar</button>
-      <button class="modal-btn" onclick="CharIO.copyJSON()">⎘ COPIAR JSON</button>
+      <button class="modal-btn" onclick="UI.closeModal('modal-export-char')" data-i18n="rig.close">Cerrar</button>
+      <button class="modal-btn primary" onclick="CharIO.download()" data-i18n="rig.download_rfchar">⬇ DESCARGAR .rfchar</button>
+      <button class="modal-btn" onclick="CharIO.copyJSON()" data-i18n="rig.copy_json">⎘ COPIAR JSON</button>
     </div>
   </div>
 </div>
@@ -808,8 +806,8 @@ body::after {
           <input type="file" id="import-char-file" accept=".rfchar,.json" style="display:none;" 
             onchange="window._mfPendingCharFile = this.files[0]; document.getElementById('import-char-filename').textContent = this.files[0] ? this.files[0].name : 'Ningún archivo seleccionado';">
           
-          <button class="modal-btn" onclick="document.getElementById('import-char-file').click()">📁 Examinar archivo</button>
-          <span id="import-char-filename" style="font-size:.7rem;color:var(--muted);font-family:'JetBrains Mono',monospace;">Ningún archivo seleccionado</span>
+          <button class="modal-btn" onclick="document.getElementById('import-char-file').click()" data-i18n="rig.browse">📁 Examinar archivo</button>
+          <span id="import-char-filename" style="font-size:.7rem;color:var(--muted);font-family:'JetBrains Mono',monospace;" data-i18n="rig.no_file">Ningún archivo seleccionado</span>
         </div>
         
         <textarea id="import-char-json" style="position:absolute;opacity:0;pointer-events:none;"></textarea>
@@ -834,7 +832,7 @@ body::after {
           document.getElementById('import-char-file').value = '';
         };
         reader.readAsText(window._mfPendingCharFile);
-      ">✓ ACEPTAR</button>
+      " data-i18n="rig.accept">✓ ACEPTAR</button>
       
     </div>
   </div>
@@ -849,7 +847,7 @@ body::after {
     </div>
     <div class="modal-foot">
       <button class="modal-btn" onclick="UI.closeModal('modal-export-anim')">Cerrar</button>
-      <button class="modal-btn primary" onclick="AnimIO.download()">⬇ DESCARGAR .json</button>
+      <button class="modal-btn primary" onclick="AnimIO.download()" data-i18n="rig.download_json">⬇ DESCARGAR .json</button>
       <button class="modal-btn" onclick="AnimIO.copyJSON()">⎘ COPIAR JSON</button>
     </div>
   </div>
@@ -891,7 +889,7 @@ body::after {
           document.getElementById('import-anim-file').value = '';
         };
         reader.readAsText(window._mfPendingAnimFile);
-      ">⬆ IMPORTAR</button>
+      " data-i18n="rig.import_btn">⬆ IMPORTAR</button>
     </div>
   </div>
 </div>
@@ -1183,9 +1181,9 @@ document.addEventListener('DOMContentLoaded', () => {
     p.id = 'mf-restore-prompt';
     p.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#141414;border:1px solid rgba(255,120,50,.4);padding:12px 18px;z-index:9999;display:flex;align-items:center;gap:14px;font-family:Instrument Sans,sans-serif;font-size:.78rem;color:#e8e6e0;box-shadow:0 8px 28px rgba(0,0,0,.6);min-width:340px;max-width:90vw';
     p.innerHTML = `
-      <div style="flex:1;line-height:1.4"><span style="color:var(--acc);font-weight:600">Progreso sin guardar</span>
+      <div style="flex:1;line-height:1.4"><span style="color:var(--acc);font-weight:600" data-i18n="rig.unsaved">Progreso sin guardar</span>
       <span style="color:rgba(232,230,224,.4);font-size:.72rem"> — ${subtitle}</span></div>
-      <button id="mf-r-yes" style="background:var(--acc);border:none;color:#0d0d0f;padding:6px 14px;font-family:'JetBrains Mono',monospace;font-size:.62rem;font-weight:700;letter-spacing:1px;cursor:pointer">RESTAURAR</button>
+      <button id="mf-r-yes" style="background:var(--acc);border:none;color:#0d0d0f;padding:6px 14px;font-family:'JetBrains Mono',monospace;font-size:.62rem;font-weight:700;letter-spacing:1px;cursor:pointer" data-i18n="rig.restore">RESTAURAR</button>
       <button id="mf-r-no" style="background:none;border:1px solid rgba(232,230,224,.2);color:rgba(232,230,224,.45);padding:6px 10px;cursor:pointer;font-size:.72rem">✕</button>`;
     document.body.appendChild(p);
     document.getElementById('mf-r-yes').onclick = () => {
@@ -1269,6 +1267,9 @@ if (window.top !== window.self) {
     // Sandbox cross-origin (ej: preview de editor) — no hacer nada
   }
 }
+</script>
+<script>
+i18nBootstrap('#i18n-toggle-target');
 </script>
 </body>
 </html>

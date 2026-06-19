@@ -7,37 +7,20 @@
 // ════════════════════════════════════════════════════════════════
 const KeyframeSystem = (() => {
   const PRESET_KEYFRAMES = {
-    walk: [
-      { t:0.00,speed:2.2,bob:12,px:0,py:0,rot:0, thigh_r:-30,shin_r: 5,uarm_r: 25,farm_r:20,thigh_l: 20,shin_l:35,uarm_l:-20,farm_l:30,torso: 3,head:-2 },
-      { t:0.25,speed:2.2,bob:12,px:0,py:0,rot:0, thigh_r:  0,shin_r: 0,uarm_r:  5,farm_r:25,thigh_l:  5,shin_l:15,uarm_l: -5,farm_l:20,torso:-2,head: 1 },
-      { t:0.50,speed:2.2,bob:12,px:0,py:0,rot:0, thigh_r: 22,shin_r:32,uarm_r:-20,farm_r:28,thigh_l:-28,shin_l: 5,uarm_l: 24,farm_l:18,torso:-3,head: 2 },
-      { t:0.75,speed:2.2,bob:12,px:0,py:0,rot:0, thigh_r:  5,shin_r:18,uarm_r: -5,farm_r:22,thigh_l:  0,shin_l: 0,uarm_l:  5,farm_l:24,torso: 2,head:-1 },
-    ],
     idle: [
       { t:0.00,speed:0.7,bob:3,px:0,py:0,rot:0, thigh_r: 5,shin_r:5,uarm_r:-8, farm_r:15,thigh_l:-5,shin_l:5,uarm_l: 8,farm_l:15,torso:0,head:0 },
       { t:0.50,speed:0.7,bob:3,px:0,py:0,rot:0, thigh_r: 3,shin_r:8,uarm_r:-5, farm_r:18,thigh_l:-3,shin_l:8,uarm_l: 5,farm_l:18,torso:1,head:2 },
     ],
-    run: [
-      { t:0.00,speed:5.0,bob:22,px:0,py:0,rot:0, thigh_r:-45,shin_r:10,uarm_r: 55,farm_r:50,thigh_l: 35,shin_l:65,uarm_l:-45,farm_l:55,torso: 8,head:-4 },
-      { t:0.25,speed:5.0,bob:22,px:0,py:0,rot:0, thigh_r: 10,shin_r: 5,uarm_r: 15,farm_r:60,thigh_l: 10,shin_l:25,uarm_l:-15,farm_l:55,torso:-5,head: 3 },
-      { t:0.50,speed:5.0,bob:22,px:0,py:0,rot:0, thigh_r: 38,shin_r:62,uarm_r:-45,farm_r:52,thigh_l:-42,shin_l:10,uarm_l: 52,farm_l:48,torso:-8,head: 4 },
-      { t:0.75,speed:5.0,bob:22,px:0,py:0,rot:0, thigh_r: 10,shin_r:28,uarm_r:-15,farm_r:55,thigh_l: 10,shin_l: 5,uarm_l: 15,farm_l:58,torso: 5,head:-3 },
+    Caminar: [
+      {"t":0, "speed":2.2, "bob":12, "px":12, "py":-8, "rot":-5.6000000000000005, "uarm_r":11.448876286034718, "uarm_l":-3.8081607620356124, "farm_r":28.704043069130748, "farm_l":-13.085002803235163, "thigh_r":10.227127087093365, "thigh_l":-5.636681653393097, "shin_r":7.916437101939238, "shin_l":-10.712753338446355, "torso":0, "head":-5.280295878024958},
+      {"t":0.5, "speed":2.2, "bob":12, "px":16, "py":-7, "rot":-5.6000000000000005, "uarm_r":-56.524977504173464, "uarm_l":20.187880264890694, "farm_r":28.704043069130748, "farm_l":39.892042971626196, "thigh_r":-30.918377881602936, "thigh_l":37.33069692636385, "shin_r":-10.984794330697056, "shin_l":30.85096506472297, "torso":0, "head":0},
+      {"t":1, "speed":2.2, "bob":12, "px":16, "py":-7, "rot":-6, "uarm_r":20.12020892087817, "uarm_l":-2.312616276967397, "farm_r":28.704043069130748, "farm_l":-17.4837527692075, "thigh_r":8.746402956060138, "thigh_l":-5.368808509807167, "shin_r":17.790497922039677, "shin_l":-10.072757351836604, "torso":0, "head":-3.800691286035672},
     ],
-    fight: [
-      { t:0.00,speed:3.0,bob:8,px:0,py:0,rot:0, thigh_r: 15,shin_r:20,uarm_r:-30,farm_r:80,thigh_l:-10,shin_l:20,uarm_l: 50,farm_l:70,torso:-8,head:0 },
-      { t:0.50,speed:3.0,bob:8,px:0,py:0,rot:0, thigh_r: 10,shin_r:25,uarm_r: 65,farm_r:75,thigh_l:-15,shin_l:22,uarm_l:-25,farm_l:75,torso: 8,head:0 },
-    ],
-    jump: [
-      { t:0.00,speed:1.2,bob:0,px:0,py: 20,rot:0, thigh_r: 20,shin_r:45,uarm_r:-35,farm_r:20,thigh_l: 20,shin_l:45,uarm_l: 35,farm_l:20,torso:0,head: 0 },
-      { t:0.35,speed:1.2,bob:0,px:0,py:-35,rot:0, thigh_r:-20,shin_r: 5,uarm_r: 45,farm_r:10,thigh_l:-20,shin_l: 5,uarm_l:-45,farm_l:10,torso:0,head: 5 },
-      { t:0.65,speed:1.2,bob:0,px:0,py:-35,rot:0, thigh_r:-15,shin_r:10,uarm_r: 40,farm_r:15,thigh_l:-15,shin_l:10,uarm_l:-40,farm_l:15,torso:0,head: 5 },
-      { t:1.00,speed:1.2,bob:0,px:0,py: 20,rot:0, thigh_r: 18,shin_r:40,uarm_r:-30,farm_r:18,thigh_l: 18,shin_l:40,uarm_l: 30,farm_l:18,torso:0,head:-3 },
-    ],
-    dance: [
-      { t:0.00,speed:2.8,bob:18,px:0,py:0,rot:  0, thigh_r: 25,shin_r:15,uarm_r:-35,farm_r:35,thigh_l:-10,shin_l:10,uarm_l: 50,farm_l:40,torso:-12,head: 8 },
-      { t:0.25,speed:2.8,bob:18,px:0,py:0,rot:  5, thigh_r:  5,shin_r:20,uarm_r: 55,farm_r:45,thigh_l: 15,shin_l:25,uarm_l:-10,farm_l:35,torso: 10,head:-6 },
-      { t:0.50,speed:2.8,bob:18,px:0,py:0,rot:  0, thigh_r:-10,shin_r:10,uarm_r: 50,farm_r:38,thigh_l: 28,shin_l:12,uarm_l:-38,farm_l:32,torso: 12,head:-8 },
-      { t:0.75,speed:2.8,bob:18,px:0,py:0,rot: -5, thigh_r: 15,shin_r:22,uarm_r:-10,farm_r:40,thigh_l:  5,shin_l:18,uarm_l: 55,farm_l:42,torso:-10,head: 6 },
+    Saltar: [
+      {"t":0, "speed":2.2, "bob":12, "px":129, "py":55, "rot":-8.4, "uarm_r":0, "uarm_l":58.676138800944216, "farm_r":78.91744338210668, "farm_l":73.73080633805522, "thigh_r":35.73291849513693, "thigh_l":72.61205027203866, "shin_r":-56.874760621685525, "shin_l":-38.62163290897385, "torso":0, "head":0},
+      {"t":0.25, "speed":2.2, "bob":12, "px":22, "py":-68, "rot":-8.4, "uarm_r":0, "uarm_l":19.357320041094134, "farm_r":-34.83341821015421, "farm_l":-14.141606408562566, "thigh_r":1.5605734830167108, "thigh_l":28.82965464833908, "shin_r":-23.108862285513233, "shin_l":0.6789991999833802, "torso":0, "head":12.621010997987113},
+      {"t":0.5, "speed":2.2, "bob":12, "px":-60, "py":-69, "rot":-8.4, "uarm_r":0, "uarm_l":10.510770255863214, "farm_r":-14.873235443790406, "farm_l":-1.1450845618971357, "thigh_r":1.5605734830167108, "thigh_l":52.73557495019753, "shin_r":19.18830805025967, "shin_l":9.955192240125449, "torso":0, "head":-5.452155893329802},
+      {"t":1, "speed":1.3, "bob":12, "px":-148, "py":59, "rot":-5.6, "uarm_r":0, "uarm_l":-18.99815178231208, "farm_r":-14.873235443790406, "farm_l":-1.1450845618971357, "thigh_r":1.5605734830167108, "thigh_l":52.73557495019753, "shin_r":-51.46076097482587, "shin_l":-42.75440203922457, "torso":0, "head":-28.472889595950107},
     ],
   };
 
@@ -46,7 +29,7 @@ const KeyframeSystem = (() => {
   // directamente de PRESET_KEYFRAMES sin copiarse aquí
   const _store = {};
 
-  let _current = 'walk';
+  let _current = 'idle';
   let _selected = null; // { preset, index }
 
   // -- Per-part bar config for KF UI
@@ -61,7 +44,7 @@ const KeyframeSystem = (() => {
 
   function getCurrent()      { return _current; }
   function getStore()        { return _store; }
-  function getKeyframes()    { return _store[_current] || []; }
+  function getKeyframes()    { return _store[_current] ?? PRESET_KEYFRAMES[_current] ?? []; }
   function setKeyframes(kfs) { _store[_current] = kfs; }
 
   // ── Catmull-Rom spline helper ────────────────────────────────────────────────
@@ -434,7 +417,7 @@ const KeyframeSystem = (() => {
 // que el estado de reproducción se mezcle entre secciones.
 // ════════════════════════════════════════════════════════════════
 const PresetPlayer = (() => {
-  let _currentPreset = 'walk';
+  let _currentPreset = 'idle';
   let _isPlaying = true; // starts playing when entering ANIMATE mode
 
   function selectPreset(name) {
@@ -532,7 +515,8 @@ const PresetPlayer = (() => {
     AnimController.getParams().speed = _speed;
   }
 
-  return { selectPreset, togglePlay, forceStop, onEnterAnimMode, setSpeed, _syncSlider };
+  function setCurrentPreset(name) { _currentPreset = name; }
+  return { selectPreset, togglePlay, forceStop, onEnterAnimMode, setSpeed, _syncSlider, setCurrentPreset };
 })();
 
 
