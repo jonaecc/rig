@@ -606,7 +606,9 @@
 </div>
 <script>
 // Anti-clickjacking: si la página está dentro de un iframe, redirigir
-if (window.top !== window.self) {
+// (se omite bajo file:// — ahí el redirect entre frames falla igual por
+// el modelo de seguridad de orígenes únicos, y solo deja la página en blanco)
+if (window.top !== window.self && location.protocol !== 'file:') {
   try {
     // Verificar que podemos acceder a top.location (falla en sandboxes cross-origin)
     const topHref = window.top.location.href;

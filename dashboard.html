@@ -795,7 +795,7 @@ async function openChar(id) {
   try {
     const data = await LocalDB.loadCharacter(id);
     if (!data) { alert(t('dash.err_no_char')); return; }
-    sessionStorage.setItem('mf_open_character', JSON.stringify(data));
+    sessionStorage.setItem('mf_open_character_id', String(id));
     window.location.href = 'rigflow-rig.html';
   } catch(e) { alert(t('dash.err_open_char') + e.message); }
 }
@@ -921,7 +921,9 @@ initNewsletter();
   </div>
 <script>
 // Anti-clickjacking: si la página está dentro de un iframe, redirigir
-if (window.top !== window.self) {
+// (se omite bajo file:// — ahí el redirect entre frames falla igual por
+// el modelo de seguridad de orígenes únicos, y solo deja la página en blanco)
+if (window.top !== window.self && location.protocol !== 'file:') {
   try {
     // Verificar que podemos acceder a top.location (falla en sandboxes cross-origin)
     const topHref = window.top.location.href;

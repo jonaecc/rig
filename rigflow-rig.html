@@ -1198,27 +1198,26 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('mf-r-no').onclick = () => p.remove();
   }
 
-  // Abrir desde dashboard vía sessionStorage
-  const _openJSON = sessionStorage.getItem('mf_open_character');
-  if (_openJSON) {
-    sessionStorage.removeItem('mf_open_character');
-    try {
-      const _parsed = JSON.parse(_openJSON);
+  // Abrir desde dashboard vía IndexedDB (solo se pasa el id por sessionStorage,
+  // para no exceder la cuota de sessionStorage con personajes pesados)
+  const _openId = sessionStorage.getItem('mf_open_character_id');
+  if (_openId) {
+    sessionStorage.removeItem('mf_open_character_id');
+    LocalDB.loadCharacter(Number(_openId)).then(data => {
       // Validar estructura mínima antes de usar
       if (
-        typeof _parsed !== 'object' || _parsed === null ||
-        typeof _parsed.name !== 'string' ||
-        typeof _parsed.parts !== 'object' || _parsed.parts === null
+        !data || typeof data !== 'object' ||
+        typeof data.name !== 'string' ||
+        typeof data.parts !== 'object' || data.parts === null
       ) {
-        console.warn('[MF] open from session: estructura inválida, descartando');
+        console.warn('[MF] open from id: estructura inválida o no encontrado, descartando');
       } else {
-        const data = _parsed;
         document.getElementById('import-char-json').value = JSON.stringify(data);
         CharIO.importFromJSON();
         if (data._localId) _currentLocalId = data._localId;
         UI.toast('✓ Personaje abierto desde biblioteca');
       }
-    } catch(e) { console.warn('[MF] open from session:', e); }
+    }).catch(e => console.warn('[MF] open from id:', e));
   } else {
     setTimeout(_restoreAutosave, 1000);
   }
@@ -1257,7 +1256,9 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 <script>
 // Anti-clickjacking: si la página está dentro de un iframe, redirigir
-if (window.top !== window.self) {
+// (se omite bajo file:// — ahí el redirect entre frames falla igual por
+// el modelo de seguridad de orígenes únicos, y solo deja la página en blanco)
+if (window.top !== window.self && location.protocol !== 'file:') {
   try {
     // Verificar que podemos acceder a top.location (falla en sandboxes cross-origin)
     const topHref = window.top.location.href;
