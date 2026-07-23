@@ -316,6 +316,17 @@ const LocalDB = (() => {
     }
   }
 
+  // Chequeo liviano: existe el personaje de ejemplo sin cargar sus datos completos
+  async function hasDefaultSample() {
+    try {
+      const existing = await _getAll('characters');
+      return existing.some(r => {
+        try { return JSON.parse(r.payload)._isDefaultSample === true; }
+        catch { return false; }
+      });
+    } catch(e) { return false; }
+  }
+
   return {
     saveCharacter, listCharacters, loadCharacter, deleteCharacter,
     saveScene,     listScenes,     loadScene,     deleteScene,
@@ -323,5 +334,6 @@ const LocalDB = (() => {
     getStats,
     checkQuota: _checkQuota,
     seedDefaultCharacter,
+    hasDefaultSample,
   };
 })();
