@@ -520,12 +520,14 @@ const PoseEditor = (() => {
   let _poseOffset     = null;
   let _poseRotation   = 0;
   let _dragState      = null;
+  let _sculptDrag      = null;
 
   const getFrozenFrameIdx = ()  => _frozenFrameIdx;
   const getFrozenAngles   = ()  => _frozenAngles;
   const getPoseOffset     = ()  => _poseOffset;
   const getPoseRotation   = ()  => _poseRotation;
   const getDragState      = ()  => _dragState;
+  const getSculptDragState = () => _sculptDrag;
 
   function setFrozenFrame(idx) { _frozenFrameIdx = idx; }
   function reset() { _frozenFrameIdx=-1; _frozenAngles={}; _dragState=null; _poseOffset=null; _poseRotation=0; }
@@ -595,10 +597,54 @@ const PoseEditor = (() => {
     return { cx:stageX+dx*Math.cos(rad)-dy*Math.sin(rad), cy:stageY+dx*Math.sin(rad)+dy*Math.cos(rad) };
   }
 
+  function _hitTestSculptHandle(partId, ux, uy) {
+    const wj = window._worldJoints;
+    if (!wj || !wj[partId]) return null;
+    const mesh = FFDRenderer.getMeshInfo(partId, wj[partId], wj);
+    let best = null, bestDist = 14;
+    for (let ri = 0; ri < mesh.verts.length; ri++) {
+      for (let c = 0; c < mesh.verts[ri].length; c++) {
+        const v = mesh.verts[ri][c];
+        const d = Math.hypot(ux - v.cx, uy - v.cy);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { ri, c, t: mesh.vertLocal[ri][c].t, s: mesh.vertLocal[ri][c].s };
+        }
+      }
+    }
+    return best;
+  }
+
   function onMouseDown(e) {
     if (AnimController.isPlaying()) return;
     const { cx, cy } = _animXY(e);
     const { cx:ux, cy:uy } = _animXYUnrotated(e);
+
+    if (FFDRenderer.isSculptMode()) {
+      const sel = FFDRenderer.getSculptPart();
+      if (sel) {
+        const hit = _hitTestSculptHandle(sel, ux, uy);
+        if (hit) {
+          const wj = window._worldJoints;
+          const rad = wj[sel].rad;
+          const bendDeg = FFDRenderer.bendAngleFor(sel, wj);
+          const existing = FFDRenderer.getPendingPoints().find(p => p.ri===hit.ri && p.c===hit.c);
+          _sculptDrag = {
+            partId: sel, ri: hit.ri, c: hit.c, t: hit.t, s: hit.s,
+            startX: cx, startY: cy, rad, bendDeg,
+            baseDx: existing ? existing.dx : 0, baseDy: existing ? existing.dy : 0,
+          };
+          document.getElementById('anim-canvas').style.cursor = 'crosshair';
+          return;
+        }
+      }
+      const pid = getPartAt(ux, uy);
+      if (pid && pid !== 'torso') {
+        FFDRenderer.setSculptPart(pid);
+        AnimRenderer.drawFrozenFrame();
+      }
+      return;
+    }
 
     // Ctrl+clic: anclar extremidad con FABRIK IK
 
@@ -608,6 +654,19 @@ const PoseEditor = (() => {
       _dragState = { mode:'move', startX:cx, startY:cy, origOff:{...off} };
       document.getElementById('anim-canvas').style.cursor = 'move'; return;
     }
+    const partId = getPartAt(ux, uy);
+    if (partId && partId !== 'torso') {
+      const info = window._lastRenderedParts[partId];
+      _dragState = {
+        mode:'limb', partId,
+        pivotX:info.ax, pivotY:info.ay,
+        startAngle:Math.atan2(uy-info.ay, ux-info.ax)*180/Math.PI,
+        origAngle:_frozenAngles[partId]??0,
+      };
+      document.getElementById('anim-canvas').style.cursor = 'grabbing';
+      return;
+    }
+    // Sin extremidad clickeada: interacción con el torso (rotar/mover)
     const ti = window._lastRenderedParts?.torso;
     if (ti) {
       const d = Math.hypot(ux-ti.cx, uy-ti.cy);
@@ -621,21 +680,26 @@ const PoseEditor = (() => {
         document.getElementById('anim-canvas').style.cursor = 'move'; return;
       }
     }
-    const partId = getPartAt(ux, uy);
-    if (!partId || partId === 'torso') return;
-    const info = window._lastRenderedParts[partId];
-    _dragState = {
-      mode:'limb', partId,
-      pivotX:info.ax, pivotY:info.ay,
-      startAngle:Math.atan2(uy-info.ay, ux-info.ax)*180/Math.PI,
-      origAngle:_frozenAngles[partId]??0,
-    };
-    document.getElementById('anim-canvas').style.cursor = 'grabbing';
   }
 
   function onMouseMove(e) {
     const { cx, cy } = _animXY(e);
     const { cx:ux, cy:uy } = _animXYUnrotated(e);
+    if (FFDRenderer.isSculptMode()) {
+      if (_sculptDrag) {
+        const dCx = cx - _sculptDrag.startX, dCy = cy - _sculptDrag.startY;
+        const rad = _sculptDrag.rad;
+        const dLx =  dCx*Math.cos(rad) + dCy*Math.sin(rad);
+        const dLy = -dCx*Math.sin(rad) + dCy*Math.cos(rad);
+        FFDRenderer.stagePointDelta(
+          _sculptDrag.partId, _sculptDrag.bendDeg,
+          _sculptDrag.ri, _sculptDrag.c, _sculptDrag.t, _sculptDrag.s,
+          _sculptDrag.baseDx + dLx, _sculptDrag.baseDy + dLy
+        );
+        AnimRenderer.drawFrozenFrame();
+      }
+      return;
+    }
     if (!_dragState || AnimController.isPlaying()) {
       const ti = window._lastRenderedParts?.torso;
       if (ti) {
@@ -663,6 +727,12 @@ const PoseEditor = (() => {
   }
 
   function onMouseUp() {
+    if (FFDRenderer.isSculptMode()) {
+      _sculptDrag = null;
+      const el = document.getElementById('anim-canvas');
+      if (el) el.style.cursor = 'default';
+      return;
+    }
     if (!_dragState) return;
     if (_frozenFrameIdx >= 0) {
       savePoseToKF();
@@ -683,7 +753,7 @@ const PoseEditor = (() => {
   }
 
   return {
-    getFrozenFrameIdx, getFrozenAngles, getPoseOffset, getPoseRotation, getDragState,
+    getFrozenFrameIdx, getFrozenAngles, getPoseOffset, getPoseRotation, getDragState, getSculptDragState,
     setFrozenFrame, reset, setAnimOffset, setRotation,
     initFrozenAngles, stepFrame, savePoseToKF,
     onMouseDown, onMouseMove, onMouseUp,
@@ -1188,6 +1258,25 @@ const AnimRenderer = (() => {
         const pColor = RigDefs.getPart(partId)?.color || '#fff';
         ac.strokeStyle=pColor; ac.lineWidth=isDragging?2.5:1.5; ac.stroke();
         ac.fillStyle=pColor+(isDragging?'aa':'44'); ac.fill();
+      }
+    }
+
+    // Handles de escultura (Fase 3 — correctivos por pose)
+    if (!AnimController.isPlaying() && fi >= 0 && FFDRenderer.isSculptMode()) {
+      const sculptPart = FFDRenderer.getSculptPart();
+      if (sculptPart && window._worldJoints && window._worldJoints[sculptPart]) {
+        const mesh = FFDRenderer.getMeshInfo(sculptPart, window._worldJoints[sculptPart], window._worldJoints);
+        const dragH = PoseEditor.getSculptDragState();
+        for (let ri = 0; ri < mesh.verts.length; ri++) {
+          for (let c = 0; c < mesh.verts[ri].length; c++) {
+            const v = mesh.verts[ri][c];
+            const isDrag = dragH && dragH.ri===ri && dragH.c===c;
+            ac.beginPath(); ac.arc(v.cx, v.cy, isDrag?7:4, 0, Math.PI*2);
+            ac.strokeStyle = '#ffe45e'; ac.lineWidth = isDrag?2:1;
+            ac.fillStyle = isDrag ? 'rgba(255,228,94,.9)' : 'rgba(255,228,94,.35)';
+            ac.fill(); ac.stroke();
+          }
+        }
       }
     }
 

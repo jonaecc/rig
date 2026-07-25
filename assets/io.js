@@ -249,6 +249,7 @@ const CharIO = (() => {
       mouth: null,  // legacy — reemplazado por headAnim
       headAnim:    HeadAnimSystem.serialize(),
       ffdPerPart:  FFDRenderer.getPartEnabled(),
+      poseCorrectives: FFDRenderer.getPoseCorrectives(),
     };
     ready.forEach(p => {
       const s = RigState.get(p.id);
@@ -322,6 +323,10 @@ const CharIO = (() => {
       // Restaurar FFD por parte
       if (data.ffdPerPart && typeof FFDRenderer !== 'undefined') {
         Object.entries(data.ffdPerPart).forEach(([id, v]) => FFDRenderer.setPartEnabled(id, v));
+      }
+      // Restaurar correctivos por pose (Fase 3)
+      if (typeof FFDRenderer !== 'undefined') {
+        FFDRenderer.setPoseCorrectives(data.poseCorrectives || {});
       }
       UI.buildPartsList(); LayerSystem.buildUI(); UI.updateStatus(); EditorRenderer.redraw();
       UI.closeModal('modal-import-char');

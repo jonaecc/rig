@@ -246,6 +246,20 @@ const FFDRenderer = (() => {
   let _overlapAlpha = 0.55;
   let _useWebGL     = true;
 
+  // Fase 1: qué tanto crece la blendZone cuando el ángulo del pliegue es pronunciado
+  let _angleAdapt    = 0.6;
+  // Fase 2: fuerza del abultamiento lateral (bulge) cerca del pliegue
+  let _bulgeStrength = 0.18;
+
+  // Fase 3: correctivos por pose ("Smart Bones") — { partId: [{angleDeg, points:[{t,s,dx,dy}]}] }
+  const _poseCorrectives = {};
+  let _sculptMode    = false;
+  let _sculptPartId  = null;
+  // Buffer de edición en vivo (antes de "Guardar correctivo")
+  let _pendingPartId   = null;
+  let _pendingAngleDeg = 0;
+  let _pendingPoints   = [];
+
   // FFD por parte: toggle individual independiente del global
   const _partEnabled = {};
   RigDefs.FK_ORDER.forEach(id => { _partEnabled[id] = true; });
@@ -444,7 +458,13 @@ void main() {
   // Renderiza la malla via WebGL y blitea al ctx 2D
   function _renderMeshWebGL(ctx2d, img, positions, uvs, alpha) {
     const gl = _gl;
-    gl.viewport(0, 0, 600, 640);
+    const cW = ctx2d.canvas.width  || 600;
+    const cH = ctx2d.canvas.height || 640;
+    if (_glCanvas.width !== cW || _glCanvas.height !== cH) {
+      _glCanvas.width  = cW;
+      _glCanvas.height = cH;
+    }
+    gl.viewport(0, 0, cW, cH);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(_glProg);
@@ -455,7 +475,8 @@ void main() {
     const texLoc = gl.getUniformLocation(_glProg, 'u_tex');
     const alpLoc = gl.getUniformLocation(_glProg, 'u_alpha');
 
-    gl.uniform2f(szLoc, 600, 640);
+    const dpr = window.devicePixelRatio || 1;
+    gl.uniform2f(szLoc, cW / dpr, cH / dpr);
     gl.uniform1i(texLoc, 0);
     gl.uniform1f(alpLoc, alpha ?? 1.0);
 
@@ -521,6 +542,65 @@ void main() {
     return Math.pow(s, 1 / _blendPower);
   }
 
+  // ── Fase 1: blend zone adaptativo al ángulo del pliegue ──────────
+  function _normalizeAngleDeg(deg) {
+    let d = deg % 360;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    return d;
+  }
+
+  function _effectiveBZone(partId, partDef, bendDeg) {
+    const baseBZone = partId === 'head' ? 0.12 : _blendZone;
+    if (!partDef || _angleAdapt <= 0) return baseBZone;
+    const range = Math.max(Math.abs(partDef.angleMax ?? 90), Math.abs(partDef.angleMin ?? -90)) || 90;
+    const angleFactor = Math.min(1, Math.abs(bendDeg) / range);
+    // Crecimiento pequeño y acotado (máx +0.08 absoluto). Un bZone demasiado
+    // grande en ángulos extremos hace que CADA fila de la malla rote con un
+    // peso distinto sobre una diferencia angular enorme — el resultado no es
+    // un pliegue suave sino un corte/tijera visible (la punta de la parte
+    // deja de ser 100% rígida). Mantener el crecimiento chico preserva
+    // siempre una zona rígida al final de la parte.
+    const maxGrowth = 0.08;
+    return baseBZone + maxGrowth * angleFactor * _angleAdapt;
+  }
+
+  // ── Fase 2: curva de campana confinada a la blend zone (para el bulge) ──
+  function _bellCurve(t, bZone) {
+    if (t <= 0 || t >= bZone) return 0;
+    return Math.sin(Math.PI * t / bZone);
+  }
+
+  // ── Fase 3: sampler genérico por distancia inversa sobre un set de puntos (t,s,dx,dy) ──
+  function _sampleRawPoints(points, t, s) {
+    let dx = 0, dy = 0, wSum = 0;
+    for (const pt of points) {
+      const dt = t - pt.t, ds = s - pt.s;
+      const w = 1 / (dt*dt + ds*ds + 0.0025);
+      dx += pt.dx * w; dy += pt.dy * w; wSum += w;
+    }
+    if (wSum <= 0) return { dx: 0, dy: 0 };
+    return { dx: dx / wSum, dy: dy / wSum };
+  }
+
+  // Combina todos los correctivos guardados de una parte, ponderando por
+  // cercanía angular al pliegue actual (se desvanece a 0 más allá de ±45°)
+  function _sampleCorrectives(partId, bendDeg, t, s) {
+    const list = _poseCorrectives[partId];
+    if (!list || !list.length) return { dx: 0, dy: 0 };
+    let dx = 0, dy = 0, totalAngW = 0;
+    for (const corr of list) {
+      const angDist = Math.abs(_normalizeAngleDeg(bendDeg - corr.angleDeg));
+      if (angDist > 45) continue;
+      const angW = 1 - (angDist / 45);
+      if (!corr.points || !corr.points.length) continue;
+      const avg = _sampleRawPoints(corr.points, t, s);
+      dx += avg.dx * angW; dy += avg.dy * angW; totalAngW += angW;
+    }
+    const norm = Math.max(1, totalAngW);
+    return { dx: dx / norm, dy: dy / norm };
+  }
+
   function _buildSkinnedMesh(partId, joint, worldJoints) {
     const { ax, ay, rad, pw, ph, ppx, ppy } = joint;
     const cols = _meshRes;
@@ -529,6 +609,10 @@ void main() {
     const parentId    = partDef?.parent;
     const parentJoint = parentId ? worldJoints[parentId] : null;
     const pRad        = parentJoint ? parentJoint.rad : 0;
+
+    // Ángulo local del pliegue (esta parte respecto a su padre) — usado por Fases 1-3
+    const bendDeg = _normalizeAngleDeg((rad - pRad) * 180 / Math.PI);
+    const bendRad = bendDeg * Math.PI / 180;
 
     // Eje anatómico en espacio local
     let axisLx = 0, axisLy = 1;
@@ -552,44 +636,81 @@ void main() {
     }
     const axisLen = Math.hypot(axisLx, axisLy) || 1;
     axisLx /= axisLen; axisLy /= axisLen;
+    // Eje perpendicular al anatómico — usado por el bulge (Fase 2) y los correctivos (Fase 3)
+    const perpLx = -axisLy, perpLy = axisLx;
 
     const corners = [
       { lx:-ppx, ly:-ppy }, { lx:pw-ppx, ly:-ppy },
       { lx:-ppx, ly:ph-ppy }, { lx:pw-ppx, ly:ph-ppy },
     ];
     const maxProj = Math.max(...corners.map(c => c.lx*axisLx + c.ly*axisLy), 0.001);
+    const maxPerp = Math.max(...corners.map(c => Math.abs(c.lx*perpLx + c.ly*perpLy)), 0.001);
 
-    // Malla adaptativa: más filas en la blendZone
-    const bZone = partId === 'head' ? 0.12 : _blendZone;
+    // Fase 1: blend zone adaptada al ángulo del pliegue (en vez de un valor fijo)
+    const bZone = _effectiveBZone(partId, partDef, bendDeg);
     const rowVs = _adaptiveRows(_meshRes, bZone);
 
     // Dual quaternions para los dos huesos
     const dqB = _makeDQ(rad, ax, ay);
     const dqA = _makeDQ(pRad, ax, ay);
 
+    const canDeform      = !!(parentJoint && partId !== 'torso');
+    const hasCorrectives = !!(_poseCorrectives[partId] && _poseCorrectives[partId].length);
+    const hasPending      = (partId === _pendingPartId && _pendingPoints.length > 0);
+
     const verts = [];
+    const vertLocal = [];
     for (let ri = 0; ri < rowVs.length; ri++) {
       const row = [];
+      const rowLocal = [];
       for (let c = 0; c <= cols; c++) {
         const lx = (c / cols) * pw - ppx;
         const ly = rowVs[ri] * ph - ppy;
 
-        if (!parentJoint || partId === 'torso') {
-          row.push(_xform(lx, ly, ax, ay, rad)); continue;
+        if (!canDeform) {
+          row.push(_xform(lx, ly, ax, ay, rad));
+          rowLocal.push({ lx, ly, t:0, s:0 });
+          continue;
         }
 
         // Peso DQS basado en proyección axial
         const proj     = lx * axisLx + ly * axisLy;
         const projNorm = Math.max(0, proj / maxProj);
+        const perp     = lx * perpLx + ly * perpLy;
+        const perpNorm = maxPerp > 0.001 ? perp / maxPerp : 0;
         const w        = _boneWeight(projNorm, bZone);
+
+        // Fase 2: bulge lateral — empuja el vértice hacia afuera del eje anatómico
+        // cerca del pliegue, proporcional a qué tan doblada está la articulación
+        let lx2 = lx, ly2 = ly;
+        if (_bulgeStrength > 0) {
+          const bell = _bellCurve(projNorm, bZone);
+          const bulgeFactor = 1 + _bulgeStrength * bell * Math.abs(Math.sin(bendRad));
+          const perpComp2 = perp * bulgeFactor;
+          lx2 = proj*axisLx + perpComp2*perpLx;
+          ly2 = proj*axisLy + perpComp2*perpLy;
+        }
+
+        // Fase 3: correctivos por pose — offsets esculpidos a mano por el usuario
+        let lx3 = lx2, ly3 = ly2;
+        if (hasPending) {
+          const pend = _sampleRawPoints(_pendingPoints, projNorm, perpNorm);
+          lx3 += pend.dx; ly3 += pend.dy;
+        }
+        if (hasCorrectives) {
+          const corr = _sampleCorrectives(partId, bendDeg, projNorm, perpNorm);
+          lx3 += corr.dx; ly3 += corr.dy;
+        }
 
         // Blend DQ entre padre (w=0) y propio (w=1)
         const dqBlended = _blendDQ(dqA, dqB, w);
-        row.push(_applyDQ(dqBlended, lx, ly));
+        row.push(_applyDQ(dqBlended, lx3, ly3));
+        rowLocal.push({ lx, ly, t:projNorm, s:perpNorm });
       }
       verts.push(row);
+      vertLocal.push(rowLocal);
     }
-    return { verts, rowVs };
+    return { verts, rowVs, vertLocal, bendDeg };
   }
 
   function _buildUVs(imgW, imgH, rowVs) {
@@ -669,6 +790,75 @@ void main() {
     ctx.globalAlpha = 1;
   }
 
+  // ── Fase 3: API de correctivos por pose ──────────────────────────
+  function getMeshInfo(partId, joint, worldJoints) {
+    return _buildSkinnedMesh(partId, joint, worldJoints);
+  }
+
+  function bendAngleFor(partId, worldJoints) {
+    const partDef = RigDefs.getPart(partId);
+    const joint = worldJoints?.[partId];
+    const parentJoint = partDef?.parent ? worldJoints?.[partDef.parent] : null;
+    if (!joint || !parentJoint) return 0;
+    return _normalizeAngleDeg((joint.rad - parentJoint.rad) * 180 / Math.PI);
+  }
+
+  function isSculptMode()        { return _sculptMode; }
+  function setSculptMode(v)      { _sculptMode = !!v; if (!_sculptMode) { _sculptPartId = null; discardPending(); } }
+  function getSculptPart()       { return _sculptPartId; }
+  function setSculptPart(id)     { if (id !== _sculptPartId) discardPending(); _sculptPartId = id; }
+
+  // Actualiza (o crea) el offset en vivo de un vértice mientras se arrastra —
+  // no queda guardado hasta llamar a commitPending()
+  function stagePointDelta(partId, bendDeg, ri, c, t, s, dx, dy) {
+    if (partId !== _pendingPartId) { _pendingPoints = []; }
+    _pendingPartId = partId; _pendingAngleDeg = bendDeg;
+    let pt = _pendingPoints.find(p => p.ri === ri && p.c === c);
+    if (!pt) { pt = { ri, c, t, s, dx:0, dy:0 }; _pendingPoints.push(pt); }
+    pt.dx = dx; pt.dy = dy;
+  }
+
+  function getPendingPoints() { return _pendingPoints; }
+
+  function commitPending() {
+    if (!_pendingPartId || !_pendingPoints.length) return false;
+    saveCorrective(_pendingPartId, _pendingAngleDeg, _pendingPoints.map(p => ({ t:p.t, s:p.s, dx:p.dx, dy:p.dy })));
+    _pendingPoints = [];
+    return true;
+  }
+
+  function discardPending() { _pendingPoints = []; }
+
+  // Guarda o actualiza (si ya hay uno a <5° de este ángulo) un correctivo
+  function saveCorrective(partId, bendDeg, points) {
+    if (!points || !points.length) return;
+    if (!_poseCorrectives[partId]) _poseCorrectives[partId] = [];
+    const list = _poseCorrectives[partId];
+    const idx = list.findIndex(c => Math.abs(_normalizeAngleDeg(c.angleDeg - bendDeg)) < 5);
+    const entry = { angleDeg: bendDeg, points };
+    if (idx >= 0) list[idx] = entry; else list.push(entry);
+  }
+
+  // Elimina el correctivo más cercano (dentro de ±10°) al ángulo dado
+  function deleteCorrectiveNear(partId, bendDeg) {
+    const list = _poseCorrectives[partId];
+    if (!list) return false;
+    const idx = list.findIndex(c => Math.abs(_normalizeAngleDeg(c.angleDeg - bendDeg)) < 10);
+    if (idx >= 0) { list.splice(idx, 1); return true; }
+    return false;
+  }
+
+  function getCorrectivesForPart(partId) { return _poseCorrectives[partId] || []; }
+
+  // Para exportar/importar el personaje completo
+  function getPoseCorrectives() { return JSON.parse(JSON.stringify(_poseCorrectives)); }
+  function setPoseCorrectives(data) {
+    Object.keys(_poseCorrectives).forEach(k => delete _poseCorrectives[k]);
+    if (data && typeof data === 'object') {
+      Object.entries(data).forEach(([k, v]) => { if (Array.isArray(v)) _poseCorrectives[k] = v; });
+    }
+  }
+
   // ── API pública ───────────────────────────────────────────────
   function drawPart(ctx, partId, joint, img, sp, worldJoints) {
     if (!img || !joint) return;
@@ -731,8 +921,8 @@ void main() {
       _enabled = !_enabled;
       _applyBtnStyle(btn, _enabled);
       _updatePanel();
-      if (App.mode === 'preview') AnimRenderer.drawFrozenFrame();
-      UI.toast(_enabled ? '◈ FFD v4 ON — DQS + WebGL' : '◈ FFD OFF — modo clásico PNG');
+      _redrawHost();
+      _notify(_enabled ? '◈ FFD v4 ON — DQS + WebGL' : '◈ FFD OFF — modo clásico PNG');
     };
     topBtns.insertBefore(btn, topBtns.firstChild);
 
@@ -740,8 +930,8 @@ void main() {
     panel.id = 'ffd-panel';
     panel.style.cssText = [
       'display:none;position:absolute;top:56px;right:0;z-index:200;',
-      'background:rgba(13,21,38,.97);border:1px solid rgba(148,163,184,.2);',
-      'border-radius:6px;padding:14px 16px;min-width:252px;',
+      'background:rgba(15,15,20,.97);border:1px solid rgba(148,163,184,.2);',
+      'border-radius:4px;padding:14px 16px;min-width:252px;',
       'box-shadow:0 8px 32px rgba(0,0,0,.6);',
     ].join('');
     panel.innerHTML = `
@@ -766,6 +956,21 @@ void main() {
             style="width:100%;accent-color:#ff55cc" oninput="FFDRenderer._setPower(this.value/10)">
         </div>
         <div style="border-top:1px solid rgba(148,163,184,.13);padding-top:9px">
+          <div style="font-size:.52rem;letter-spacing:2px;color:#a8b3cf;margin-bottom:7px">ÁNGULOS PRONUNCIADOS</div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:.6rem;color:#a8b3cf;margin-bottom:3px">
+              <span>Adaptación angular</span><b id="ffd-angleadapt-val" style="color:#5ecbff">60%</b></div>
+            <input type="range" id="ffd-angleadapt" min="0" max="100" step="5" value="60"
+              style="width:100%;accent-color:#5ecbff" oninput="FFDRenderer._setAngleAdapt(this.value/100)">
+          </div>
+          <div style="margin-top:7px">
+            <div style="display:flex;justify-content:space-between;font-size:.6rem;color:#a8b3cf;margin-bottom:3px">
+              <span>Fuerza de bulge</span><b id="ffd-bulge-val" style="color:#ff9d5e">30%</b></div>
+            <input type="range" id="ffd-bulge" min="0" max="100" step="5" value="30"
+              style="width:100%;accent-color:#ff9d5e" oninput="FFDRenderer._setBulgeStrength(this.value/100*0.6)">
+          </div>
+        </div>
+        <div style="border-top:1px solid rgba(148,163,184,.13);padding-top:9px">
           <div style="font-size:.52rem;letter-spacing:2px;color:#a8b3cf;margin-bottom:7px">SOFT OVERLAP</div>
           <div>
             <div style="display:flex;justify-content:space-between;font-size:.6rem;color:#a8b3cf;margin-bottom:3px">
@@ -780,11 +985,35 @@ void main() {
               style="width:100%;accent-color:#44ffaa" oninput="FFDRenderer._setAlpha(this.value/100)">
           </div>
         </div>
+        <div style="border-top:1px solid rgba(148,163,184,.13);padding-top:9px">
+          <div style="font-size:.52rem;letter-spacing:2px;color:#a8b3cf;margin-bottom:7px">CORRECTIVOS POR POSE</div>
+          <div style="font-size:.56rem;color:rgba(168,179,207,.75);line-height:1.4;margin-bottom:7px">
+            Congelá un frame en el editor de animación, activá escultura, clickeá una extremidad
+            y arrastrá sus puntos. Se guardan atados al ángulo actual.
+          </div>
+          <button type="button" id="ffd-sculpt-btn"
+            style="width:100%;padding:6px;font-size:.6rem;letter-spacing:1px;border-radius:4px;
+                   border:1px solid rgba(255,228,94,.4);color:#ffe45e;background:transparent;cursor:pointer;margin-bottom:6px"
+            onclick="FFDRenderer._sculptToggle(this)">✎ Escultura: OFF</button>
+          <div style="display:flex;gap:6px">
+            <button type="button"
+              style="flex:1;padding:6px;font-size:.58rem;border-radius:4px;border:1px solid rgba(68,255,170,.4);
+                     color:#44ffaa;background:transparent;cursor:pointer"
+              onclick="FFDRenderer._sculptSave()">💾 Guardar</button>
+            <button type="button"
+              style="flex:1;padding:6px;font-size:.58rem;border-radius:4px;border:1px solid rgba(148,163,184,.4);
+                     color:#a8b3cf;background:transparent;cursor:pointer"
+              onclick="FFDRenderer._sculptDiscardBtn()">↺ Descartar</button>
+          </div>
+          <button type="button"
+            style="width:100%;margin-top:6px;padding:6px;font-size:.58rem;border-radius:4px;border:1px solid rgba(255,90,90,.4);
+                   color:#ff8a8a;background:transparent;cursor:pointer"
+            onclick="FFDRenderer._sculptDelete()">🗑 Borrar correctivo de este ángulo</button>
+        </div>
       </div>`;
     document.querySelector('.topbar').style.position = 'relative';
     document.querySelector('.topbar').appendChild(panel);
 
-    btn.addEventListener('click', _updatePanel);
     document.addEventListener('click', e => {
       if (!btn.contains(e.target) && !panel.contains(e.target))
         panel.style.display = 'none';
@@ -803,8 +1032,23 @@ void main() {
     panel.style.display = (_enabled && panel.style.display === 'none') ? 'block' : 'none';
   }
 
+  // Notifica al usuario usando el sistema de toasts disponible en cada página
+  function _notify(msg) {
+    if (typeof UI !== 'undefined' && UI.toast) UI.toast(msg);
+    else if (typeof toast === 'function') toast(msg);
+  }
+
+  // Redibuja el host solo si aplica: el editor de personajes necesita un
+  // redraw explícito del frame congelado; el compilador de escenas ya
+  // redibuja su propio loop y no lo necesita.
+  function _redrawHost() {
+    if (typeof AnimRenderer !== 'undefined' && typeof App !== 'undefined' && App.mode === 'preview') {
+      AnimRenderer.drawFrozenFrame();
+    }
+  }
+
   function _redraw() {
-    if (_enabled && App.mode === 'preview') AnimRenderer.drawFrozenFrame();
+    if (_enabled) _redrawHost();
   }
 
   function _setRes(v) {
@@ -815,8 +1059,8 @@ void main() {
     _redraw();
   }
 
-  function _toggleWebGL() {
-    _useWebGL = !_useWebGL;
+  function _toggleWebGL(forceVal) {
+    _useWebGL = (forceVal !== undefined) ? !!forceVal : !_useWebGL;
     const btn = document.getElementById('ffd-webgl-btn');
     if (btn) {
       btn.textContent = _useWebGL ? 'ON' : 'OFF';
@@ -827,7 +1071,7 @@ void main() {
     // Invalidar caché de texturas al cambiar de modo
     _texCache.clear();
     _redraw();
-    UI.toast(_useWebGL ? '◈ WebGL ON — render GPU' : '◈ WebGL OFF — Canvas 2D');
+    _notify(_useWebGL ? '◈ WebGL ON — render GPU' : '◈ WebGL OFF — Canvas 2D');
   }
 
   function _setZone(v) {
@@ -860,10 +1104,70 @@ void main() {
     _redraw();
   }
 
+  function _setAngleAdapt(v) {
+    _angleAdapt = Math.max(0, Math.min(1, parseFloat(v)));
+    const el = document.getElementById('ffd-angleadapt-val');
+    if (el) el.textContent = Math.round(_angleAdapt*100)+'%';
+    _redraw();
+  }
+
+  function _setBulgeStrength(v) {
+    _bulgeStrength = Math.max(0, Math.min(0.6, parseFloat(v)));
+    const el = document.getElementById('ffd-bulge-val');
+    if (el) el.textContent = Math.round((_bulgeStrength/0.6)*100)+'%';
+    _redraw();
+  }
+
+  // ── Wrappers de UI para el modo escultura (Fase 3) ──────────────
+  function _sculptToggle(btn) {
+    const on = !_sculptMode;
+    setSculptMode(on);
+    if (btn) {
+      btn.textContent = on ? '✎ Escultura: ON' : '✎ Escultura: OFF';
+      btn.style.background  = on ? 'rgba(255,228,94,.18)' : 'transparent';
+      btn.style.borderColor = on ? 'rgba(255,228,94,.7)'  : 'rgba(255,228,94,.4)';
+    }
+    _notify(on
+      ? '✎ Escultura activa — clickeá una extremidad posada y arrastrá sus puntos'
+      : '✎ Escultura desactivada');
+    _redrawHost();
+  }
+
+  function _sculptSave() {
+    const ok = commitPending();
+    _notify(ok ? '✓ Correctivo guardado para esta pose' : '⚠ Arrastrá al menos un punto antes de guardar');
+    _redrawHost();
+  }
+
+  function _sculptDiscardBtn() {
+    discardPending();
+    _notify('Cambios sin guardar descartados');
+    _redrawHost();
+  }
+
+  function _sculptDelete() {
+    if (!_sculptPartId || !window._worldJoints) {
+      _notify('⚠ Activá escultura y seleccioná una extremidad primero');
+      return;
+    }
+    const bendDeg = bendAngleFor(_sculptPartId, window._worldJoints);
+    const ok = deleteCorrectiveNear(_sculptPartId, bendDeg);
+    _notify(ok ? '🗑 Correctivo eliminado' : 'No hay correctivo guardado cerca de este ángulo');
+    _redrawHost();
+  }
+
   return {
     setEnabled, isEnabled, setPartEnabled, isEnabledForPart, getPartEnabled,
     drawPart, buildUI, invalidateTexCache,
     _setRes, _setZone, _setPower, _setOverlap, _setAlpha, _toggleWebGL,
+    _setAngleAdapt, _setBulgeStrength,
+    _sculptToggle, _sculptSave, _sculptDiscardBtn, _sculptDelete,
+    // Fase 3 — correctivos por pose
+    getMeshInfo, bendAngleFor,
+    isSculptMode, setSculptMode, getSculptPart, setSculptPart,
+    stagePointDelta, getPendingPoints, commitPending, discardPending,
+    saveCorrective, deleteCorrectiveNear, getCorrectivesForPart,
+    getPoseCorrectives, setPoseCorrectives,
   };
 })();
 
